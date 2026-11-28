@@ -23,13 +23,13 @@ function runtime(search = '?debug=1&qa=tour') {
     Phaser: { Scene: class {}, Geom: { Rectangle: class { static Contains() {} }, Circle: class { static Contains() {} } }, Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }
   });
   const load = f => vm.runInContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'), context);
-  load('config.js'); load('store.js'); load('ui.js'); load('levels/levels.js');
+  load('config.js'); load('levels/levels.js'); load('store.js'); load('ui.js');
   const I = context.window.Island;
   I.sfx = { play() {}, hover() {} };
   I.fx = { tween(scene, o, props, opt = {}) { Object.assign(o, props); if (opt.onComplete) opt.onComplete(); }, pop() {}, ring() {}, sparks() {}, stars() {} };
   I.drag = { make(scene, o, opt) { o.dragOptions = opt; }, park(o, x, y) { o.setPosition(x, y); } };
   I.state = 'PLAY';
-  for (const f of ['l1_door', 'l2_files', 'l3_robot', 'l4_turtle']) load('levels/' + f + '.js');
+  for (const f of ['l3_bench']) load('levels/' + f + '.js');
   load('qa.js');
   function scene(qaScreen) {
     const s = { all: [], timers: [], events: new EventEmitter(), qaScreen, input: { enabled: true }, sys: { isActive: () => true }, textures: { exists: () => true } };
@@ -59,8 +59,11 @@ function runtime(search = '?debug=1&qa=tour') {
     }
     for (const method of ['fillStyle', 'fillRoundedRect', 'lineStyle', 'lineBetween', 'fillCircle', 'strokeCircle', 'strokeRoundedRect', 'beginPath', 'moveTo', 'lineTo', 'strokePath']) Obj.prototype[method] = function (...args) { this.commands.push([method, ...args]); return this; };
     for (const [method, prop] of [['setVisible', 'visible'], ['setAlpha', 'alpha'], ['setDepth', 'depth'], ['setAngle', 'angle'], ['setRotation', 'rotation'], ['setFlipX', 'flipX']]) Obj.prototype[method] = function (v) { this[prop] = v; return this; };
-    for (const m of ['setShadow', 'setInteractive', 'disableInteractive', 'setTint', 'clearTint']) Obj.prototype[m] = function () { return this; };
+    for (const m of ['setShadow', 'disableInteractive', 'setTint', 'clearTint']) Obj.prototype[m] = function () { return this; };
+    Obj.prototype.setInteractive = function (config) { this.input = config; return this; };
     s.add = {
+      zone: (x, y, w, h) => new Obj('zone', x, y).setSize(w, h),
+      existing: o => o,
       container: (x, y) => new Obj('container', x, y),
       text: (x, y, text, style) => { const o = new Obj('text', x, y); o.style = style; return o.setText(text); },
       graphics: (cfg = {}) => new Obj('graphics', cfg.x || 0, cfg.y || 0),

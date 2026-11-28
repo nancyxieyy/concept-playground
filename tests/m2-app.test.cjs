@@ -33,7 +33,9 @@ function runtime(href = 'tauri://localhost/', saved = new Map()) {
   load('config.js');
   const Island = context.window.Island;
   Island.renderScale = 1;
-  Island.LEVELS = [{ id: 'one' }, { id: 'two' }, { id: 'three' }, { id: 'four' }];
+  load('levels/levels.js');
+  // 通用存档依赖测试使用独立已实现关卡表，不代表本轮开放四关。
+  Island.LEVELS = ['one', 'two', 'three', 'four'].map((id, i, ids) => ({ id, available: true, requires: i ? [ids[i - 1]] : [] }));
   load('store.js');
   Island.sfx = { setMuted() {}, unlock() {}, play() {}, hover() {} };
   return { context, Island, load, events, location, saved };
@@ -60,7 +62,7 @@ test('两个关卡与静音写入后重新载入仍在；Cmd+R 不清进度，Sh
   key(second.events, { key: 'R', code: 'KeyR', shiftKey: true });
   assert.equal(second.location.reloads, 1);
   assert.equal(runtime(undefined, first.saved).Island.store.totalStars(), 0);
-  assert.deepEqual([...first.saved.keys()], ['island2:v1']);
+  assert.deepEqual([...first.saved.keys()], ['apprentice:v1']);
 });
 
 test('Option 产生特殊字符仍能切换开关，刷新保留；关掉后不伪造通关记录', () => {
@@ -81,7 +83,8 @@ test('Option 产生特殊字符仍能切换开关，刷新保留；关掉后不�
       assert.equal(r.location.searchParams.get(param), value);
       key(r.events, { key: char, code, shiftKey: true, altKey: true });
       assert.equal(r.location.searchParams.has(param), false);
-      assert.equal(r.saved.size, 0);
+      assert.deepEqual(JSON.parse(r.saved.get('apprentice:v1')).progress.levels, {});
+      assert.equal(r.saved.size, 1); // 冷启动建立空存档，开关不伪造通关。
     }
   }
 });

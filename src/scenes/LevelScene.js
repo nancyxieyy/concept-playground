@@ -25,7 +25,9 @@
       var self = this;
       var cfg = this.cfg;
       Island.clearWatch();
-      if (!cfg || !Island.IMPL[cfg.id]) {
+      this.impl = null;
+      this._continue = null;
+      if (!cfg || !Island.store.isUnlocked(Island.levelIndex(cfg.id)) || !Island.IMPL[cfg.id]) {
         this.scene.start('Map', {});
         return;
       }
@@ -56,6 +58,8 @@
         self.mute.setMutedIcon(m);
       }, { states: ['IDLE', 'PLAY', 'MODAL'] });
       this.mute.setMutedIcon(Island.store.muted());
+      this.hintBtn.setVisible(!cfg.placeholder);
+      this.beads.setVisible(!cfg.placeholder);
       this.counter = Island.ui.beans(this, 1048, 52);
       this.counter.setCount(Math.max(0, Island.store.totalStars()));
       this.hud.add([this.task, this.beads, this.home, this.hintBtn, this.counter, this.mute]);
@@ -97,7 +101,7 @@
         if (!alive(self)) return;
         Island.state = 'PLAY';
         self.input.enabled = true;
-        if (!Island.QA_TOUR) self.coach.arm();
+        if (!Island.QA_TOUR && !cfg.placeholder) self.coach.arm();
         if (Island.QA_TOUR) Island.qa.ready(self);
       });
 
@@ -108,7 +112,7 @@
       };
       Island.onEscape = esc;
       Island.onConfirm = confirm;
-      Island.forceReady = function () {
+      var ready = Island.forceReady = function () {
         if (Island.state === 'TRANSITION' && alive(self)) {
           Island.state = 'PLAY';
           self.input.enabled = true;
@@ -123,6 +127,8 @@
         if (Island.onEscape === esc) Island.onEscape = null;
         if (Island.onConfirm === confirm) Island.onConfirm = null;
         Island.onArrow = null;
+        Island.clearWatch();
+        if (Island.forceReady === ready) Island.forceReady = null;
         if (self.impl && self.impl.destroy) self.impl.destroy();
       });
 
@@ -175,15 +181,15 @@
             Island.fx.pop(scene, o, 80 + i * 40, o._bsx || 1);
           });
         },
-        win: function () { scene.win(); }
+        win: function (work) { scene.win(work); }
       };
     }
 
-    win() {
-      if (this.won) return;
-      this.won = true;
+    win(work) {
+      if (this.won || this.cfg.placeholder) return;
       var stars = this.coach.stars();
-      Island.store.clearLevel(this.cfg.id, stars, this.coach.misses, this.coach.hints);
+      if (!Island.store.clearLevel(this.cfg.id, stars, this.coach.misses, this.coach.hints, work)) return;
+      this.won = true;
       Island.state = 'MODAL';
       this.input.enabled = true;
       Island.sfx.play('win');
@@ -271,8 +277,7 @@
     }
 
     paint(name) {
-      var key = name === 'porch' ? 'bg-l1' : name === 'storage' ? 'bg-l2' : name === 'hall' ? 'bg-l3' : 'bg-l4';
-      Island.layout.background(this, key);
+      Island.layout.background(this, name);
     }
 
     update(time, delta) {

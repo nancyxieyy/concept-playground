@@ -35,9 +35,9 @@
 
   if (document.fonts && document.fonts.load) {
     Promise.all([
-      document.fonts.load('40px ZK', '电脑小岛'),
-      document.fonts.load('400 28px NotoSC', '电脑小岛'),
-      document.fonts.load('700 28px NotoSC', '电脑小岛')
+      document.fonts.load('40px ZK', 'Lucky 工坊'),
+      document.fonts.load('400 28px NotoSC', 'Lucky 工坊'),
+      document.fonts.load('700 28px NotoSC', 'Lucky 工坊')
     ]).then(startGame).catch(startGame);
   } else {
     startGame();

@@ -383,15 +383,18 @@
       var line = scene.add.text(0, 56, cfg.concept.line, Island.bodyStyle(28, '#8C6950')).setOrigin(0.5);
       var pill = Island.ui.beans(scene, 0, 126, { label: true });
       pill.setCount('+' + stars);
-      var again = Island.ui.button(scene, -150, 216, 180, 60, '再玩一次', onReplay, { kind: 'secondary', states: ['MODAL'] });
-      var next = Island.ui.button(scene, 100, 216, 200, 72, '回小岛', onContinue, { states: ['MODAL'] });
+      var again = Island.ui.button(scene, -150, 216, 180, 60, Island.COPY.replay, onReplay, { kind: 'secondary', states: ['MODAL'] });
+      var next = Island.ui.button(scene, 100, 216, 200, 72, Island.COPY.back, onContinue, { states: ['MODAL'] });
       root.add([scrim, panel, tag, title, line, pill, again, next].concat(slots));
       if (!Island.MOTION.calm) {
         root.setScale(0.6);
         Island.fx.tween(scene, root, { scaleX: 1, scaleY: 1 }, { dur: 420, ease: 'Back.easeOut' });
       }
       scene.hud.add(root);
-      return { root: root, slots: slots };
+      // 挑战挂点默认不可见，只有后续明确提供内容时才挂入。
+      var challengeSlot = scene.add.container(0, 0).setVisible(false);
+      root.add(challengeSlot);
+      return { root: root, slots: slots, challengeSlot: challengeSlot };
     },
 
     decor: function (scene, obj, states) {

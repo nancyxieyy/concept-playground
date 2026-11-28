@@ -94,7 +94,7 @@ test('任务牌和气泡不含文件后缀；物品小标签保留；新文案�
       assert.equal(text.text, line); assert.equal(text.x, 0); assert.equal(text.y, 0);
       assert.ok(task.x - task.width / 2 > 320 && task.x + task.width / 2 < 990);
     });
-    for (const line of [...Object.values(cfg.hints), ...Object.values(cfg.bubbles), cfg.concept.line]) assert.doesNotMatch(line, /\.(png|mp3|txt|html)/i);
+    for (const line of [...Object.values(cfg.hints), ...Object.values(cfg.bubbles), (cfg.concept ? cfg.concept.line : "")]) assert.doesNotMatch(line, /\.(png|mp3|txt|html)/i);
   });
   task.setText('找到小猫.png');
   assert.equal(task.list.find(o => o.type === 'text').text, '找到小猫');
@@ -107,67 +107,12 @@ test('任务牌和气泡不含文件后缀；物品小标签保留；新文案�
   assert.deepEqual(added, []);
 });
 
-test('第 2 关三轮及内层：只出现一条路径，每个可见面板都有文件或文件夹', () => {
-  for (const screen of [{ round: 1 }, { round: 2 }, { round: 3 }, { round: 3, view: 'works' }, { round: 3, view: 'draw' }]) {
-    const { I, scene } = runtime(); const s = scene(screen);
-    I.IMPL.files.create(s, I.LEVELS[1]);
-    assert.equal(texts(s).filter(o => o.text === '桌面').length, 1);
-    const panels = s.all.filter(o => o.key === 'ui-panel-9slice' && visible(o));
-    assert.equal(panels.length, screen.round === 1 || screen.view ? 1 : 0);
-    const names = texts(s).map(o => o.text);
-    if (screen.round === 1) for (const name of ['小猫.png', '生日歌.mp3', '我的故事.txt', '接星星.html']) assert.ok(names.includes(name));
-    if (screen.view === 'works') for (const name of ['画画', '我的故事.txt', '接星星.html']) assert.ok(names.includes(name));
-    if (screen.view === 'draw') assert.ok(names.includes('小猫.png'));
-    for (const label of texts(s)) assert.ok(parseFloat(label.style.fontSize) >= 20);
-    if (!screen.view) I.IMPL.files._boxes.forEach(b => {
-      assert.equal(b.tag.x, 0); assert.equal(b.y + b.tag.y, 666);
-      assert.equal(b.tag.angle, 0);
-      assert.ok(Math.abs(b.tag.y - 23 - b.list[1].displayHeight / 2 - 10) < 0.001);
-      assert.ok(parseFloat(b.tag.list.find(o => o.type === 'text').style.fontSize) >= 22);
-    });
-    I.IMPL.files.destroy();
-  }
-});
-
-test('正常第 2 关仍可排序、搬箱子、打开两层找到猫，结束时没有空面板', () => {
-  const { I, scene } = runtime(''); const s = scene();
-  I.IMPL.files.create(s, I.LEVELS[1]);
-  for (let i = 0; i < 4; i++) s.coach.demo();
-  assert.equal(s.taskText, I.LEVELS[1].tasks[1]);
-  assert.equal(s.all.filter(o => o.key === 'ui-panel-9slice' && visible(o)).length, 0);
-  s.coach.demo();
-  assert.equal(s.taskText, I.LEVELS[1].tasks[2]);
-  // 使用真实双击处理器，逐层进入。
-  const works = I.IMPL.files._boxes[2];
-  function dbl(o) { o.emit('pointerup', { worldX: o.x, worldY: o.y }); o.emit('pointerup', { worldX: o.x, worldY: o.y }); s.flush(); }
-  dbl(works);
-  const innerDraw = s.all.find(o => o.type === 'container' && o.parentContainer && o.list.some(v => v.key === 'prop-crate-peach'));
-  assert.ok(visible(innerDraw)); dbl(innerDraw);
-  const cat = s.all.find(o => o.type === 'container' && o.list.some(v => v.key === 'prop-file-cat') && !o.meta);
-  assert.ok(visible(cat)); dbl(cat); assert.equal(s.won, true);
-});
-
-test('四关每轮都能搭建并清理；程序格、卡片文字至少 20px，退出无引用错误', () => {
-  const { I, scene } = runtime();
-  I.LEVELS.forEach(cfg => cfg.tasks.forEach((task, i) => {
-    const s = scene({ round: i + 1 });
-    I.IMPL[cfg.id].create(s, cfg);
-    assert.equal(s.taskText, task);
-    texts(s).forEach(o => { assert.ok(parseFloat(o.style.fontSize) >= 20, o.text); assert.equal(o.angle, 0); });
-    I.IMPL[cfg.id].destroy();
-  }));
-});
-
-test('第四关重复卡：数值框与加减按钮、“次”字之间留有空隙', () => {
-  const { I, scene } = runtime(); const s = scene({ round: 2, view: 'controls' });
-  I.IMPL.turtle.create(s, I.LEVELS[3]);
-  const well = s.all.find(o => o.key === 'ui-value-well' && o.y === 600);
-  const buttons = s.all.filter(o => o.type === 'container' && o.y === 600 && ['plus', 'minus'].includes(o._key));
-  const unit = texts(s).find(o => o.text === '次');
-  assert.equal(buttons.length, 2);
-  assert.ok(buttons[0].x + 32 < well.x - well.displayWidth / 2);
-  assert.ok(well.x + well.displayWidth / 2 < buttons[1].x - 32);
-  assert.ok(buttons[1].x + 32 < unit.x);
+test('③ 占位只显示准备提示，不产生可完成步骤', () => {
+  const { I, scene } = runtime(); const s = scene();
+  I.IMPL.bench.create(s, I.LEVELS[2]);
+  assert.deepEqual(texts(s).map(o => o.text), [I.COPY.ready]);
+  assert.equal(s.won, undefined);
+  assert.equal(s.coach.demo, undefined);
 });
 
 test('巡检双参数门控；仅 debug 或仅 qa 均不启动；存档不读写、不重置', () => {
@@ -183,7 +128,7 @@ test('巡检双参数门控；仅 debug 或仅 qa 均不启动；存档不读写
   assert.deepEqual([...saved], before);
 });
 
-test('完整巡检序列：地图、每轮、内层和四张结算卡；每屏 2500ms，退出清定时器', () => {
+test('占位巡检只有地图和③初始画面；每屏 2500ms，退出清定时器', () => {
   const { I, scene, context } = runtime();
   const seen = [];
   I.qa.screens.forEach((screen, i) => {
@@ -202,7 +147,5 @@ test('完整巡检序列：地图、每轮、内层和四张结算卡；每屏 2
     assert.equal(s.next.name, next.scene); assert.equal(s.next.data.qaScreen, next);
     s.events.emit('shutdown'); assert.equal(s.timers[0].removed, true);
   });
-  assert.equal(seen[0], 'qa:map'); assert.ok(seen.includes('qa:files-r3'));
-  assert.equal(seen.filter(n => /-result$/.test(n)).length, 4);
-  I.LEVELS.forEach(cfg => cfg.tasks.forEach((_, i) => assert.ok(seen.includes('qa:' + cfg.id + '-r' + (i + 1)))));
+  assert.deepEqual(seen, ['qa:map', 'qa:bench-initial']);
 });
