@@ -200,8 +200,9 @@
     this.scene.tweens.add({ targets: this.sprite, angle: 8, yoyo: true, duration: 120 });
   };
 
-  Lucky.prototype.say = function (text, tone) {
-    if (!text) return;
+  Lucky.prototype.say = function (text, tone, holdMs) {
+    if (!text || Island.drag && Island.drag.busy) return;
+    Island.assertCopy('lucky.bubble', text, 12);
     if (this.bubble) this.bubble.destroy();
     var hint = tone === 'hint';
     var b = Island.ui.bubble(this.scene, text, hint);
@@ -210,7 +211,7 @@
     this.bubble = b;
     Island.fx.tween(this.scene, b, { scaleX: 1, scaleY: 1 }, { dur: 200, ease: 'Back.easeOut' });
     var self = this;
-    this.scene.time.delayedCall(1600, function () {
+    this.scene.time.delayedCall(holdMs || 1600, function () {
       if (self.bubble !== b) return;
       Island.fx.tween(self.scene, b, { scaleX: 0, scaleY: 0 }, {
         dur: 140,

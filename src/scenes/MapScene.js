@@ -14,6 +14,8 @@
       Island.clearWatch();
       this._done = false;
       this.card = null;
+      this.introActive = !this.entry.from && !Island.store.seenIntro();
+      this.introTimer = null;
       this.input.topOnly = true;
       Island.ui.stage(this);
       Island.fx.placeCam(this.cameras.main, 640, 400, 1);
@@ -30,6 +32,7 @@
       Island.onEscape = null;
       this.events.once('shutdown', function () {
         Island.clearWatch();
+        if (self.introTimer) self.introTimer.remove();
         if (Island.forceReady === ready) Island.forceReady = null;
         if (Island.onConfirm === confirm) Island.onConfirm = null;
       });
@@ -48,12 +51,31 @@
         Island.armWatch(3000, ready);
       } else {
         this.finishNow();
-        if (!Island.store.seenIntro()) Island.store.markIntro();
+        if (this.introActive) this.playIntro();
       }
       if (Island.QA_TOUR) {
         this.input.enabled = false;
         this.time.delayedCall(220, function () { Island.qa.ready(self); });
       }
+    }
+    playIntro() {
+      var self = this, spot = this.goalFeet();
+      var rect = Island.layout.visibleRect(this);
+      // FIT 保留整个设计画布，角色连同阴影始终在安全区内。
+      Island.store.markIntro();
+      this.lucky.root.setPosition(rect.left + 144, spot.y);
+      this.lucky.setLook({ pose: 'walk', h: 160 });
+      Island.fx.tween(this, this.lucky.root, { x: spot.x, y: spot.y }, {
+        dur: Island.GUIDANCE.introWalkMs, ease: 'Sine.easeInOut', onComplete: function () {
+          if (!self.sys.isActive() || Island.state !== 'IDLE') return;
+          self.lucky.setLook({ pose: 'wave', h: 160 });
+          self.lucky.say(Island.COPY.intro, 'hint', 2400);
+          self.introTimer = self.time.delayedCall(Island.GUIDANCE.introCardMs, function () {
+            if (!self.sys.isActive() || Island.state !== 'IDLE') return;
+            self.introActive = false; self.refreshCard();
+          });
+        }
+      });
     }
     buildNodes(just) {
       var self = this;
@@ -193,6 +215,7 @@
       }
     }
     refreshCard() {
+      if (this.lucky && this.lucky.bubble) { this.lucky.bubble.destroy(); this.lucky.bubble = null; }
       if (this.card) this.card.destroy();
       var node = this.currentNode();
       if (!node) return;
@@ -201,6 +224,7 @@
       var card = this.add.container(rect.centerX, rect.top + 230);
       var panel = Island.ui.slice(this, 'ui-panel-9slice', 0, 0, 380, 194, 48);
       var title = this.add.text(0, -54, Island.COPY.bench, Island.style(36)).setOrigin(0.5);
+      Island.assertCopy('map.card', Island.COPY.task + Island.COPY.intro, 35);
       var sub = this.add.text(0, -7, Island.COPY.task, Island.bodyStyle(22, '#8C6950')).setOrigin(0.5);
       var go = Island.ui.button(this, 0, 54, 160, 64, Island.COPY.enter, function () {
         self.enterLevel(node);
@@ -221,6 +245,8 @@
     enterLevel(node) {
       var self = this;
       if (!node || Island.state !== 'IDLE' || !Island.store.isUnlocked(node.index)) return;
+      if (this.introTimer) this.introTimer.remove();
+      this.tweens.killTweensOf(this.lucky.root);
       Island.state = 'TRANSITION';
       this.input.enabled = false;
       var data = { id: node.levelId };
@@ -261,7 +287,7 @@
       this.hud.setAlpha(1);
       Island.state = 'IDLE';
       this.input.enabled = !Island.QA_TOUR;
-      this.refreshCard();
+      if (!this.introActive) this.refreshCard();
       this.bobNode = this.currentNode();
     }
     update(time) {

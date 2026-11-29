@@ -113,7 +113,7 @@ function scenes(calm) {
   I.fx.placeCam = (cam, x, y, zoom) => Object.assign(cam, { x, y, zoom });
   I.fx.glide = (s, zoom, x, y) => I.fx.placeCam(s.cameras.main, x, y, zoom);
   I.fx.confetti = () => {};
-  I.Lucky = class { constructor(s, x, y) { this.root = s.add.container(x, y); } entrance() {} hop() {} setLook() {} happy() {} };
+  I.Lucky = class { constructor(s, x, y) { this.root = s.add.container(x, y); } entrance() {} hop() {} setLook() {} happy() {} say() {} };
   I.clearWatch = () => { I.watch = null; };
   I.armWatch = (ms, fn) => { I.watch = fn; };
   function make(Class, data = {}) {
@@ -295,4 +295,78 @@ test('当前文案、结算两档与节点改名完整进入清单，素材同�
   assert.match(sync, /await cp\(resolve\(root, file\), resolve\(dest, file\), \{ recursive: true \}\)/);
   const boot = fs.readFileSync(path.join(root, 'src/scenes/Boot.js'), 'utf8');
   assert.match(boot, /Island.PACK/);
+});
+
+test('首次入场走到③后挥手、两秒后出关卡卡，刷新/返回不重播', () => {
+  for (const calm of [false, true]) {
+    const { I, make, load } = scenes(calm); const movements = [];
+    const tween = I.fx.tween;
+    I.fx.tween = (scene, obj, props, options = {}) => {
+      if (options.dur === I.GUIDANCE.introWalkMs) {
+        movements.push({ scene, obj, props, options, start: { x: obj.x, y: obj.y } }); return;
+      }
+      return tween(scene, obj, props, options);
+    };
+    I.Lucky.prototype.say = function (text) { this.speech = text; };
+    I.Lucky.prototype.setLook = function (look) { this.look = look; };
+    const map = make(I.MapScene);
+    assert.equal(movements.length, 1); assert.equal(map.card, null);
+    assert.equal(I.store.seenIntro(), true); assert.equal(map.lucky.look.pose, 'walk');
+    const walk = movements[0]; Object.assign(walk.obj, walk.props); walk.options.onComplete();
+    assert.equal(map.lucky.look.pose, 'wave'); assert.equal(map.lucky.speech, '先来这边');
+    assert.equal(map.lucky.root.x, map.nodes[2].x - 120);
+    assert.equal(map.nodes[2].halo.visible, true);
+    map.flush(1999); assert.equal(map.card, null);
+    map.flush(2000); assert.ok(map.card);
+    assert.ok(texts(map).some(o => o.text === '材料·工具·作品'));
+    const go = map.card.list.find(o => o.input);
+    go.emit('pointerdown'); go.emit('pointerup', { worldX: map.card.x, worldY: map.card.y + 54 });
+    map.flush(); assert.equal(map.next.name, 'Level'); map.events.emit('shutdown');
+    load('store.js');
+    const reloaded = make(I.MapScene); assert.equal(movements.length, 1); assert.ok(reloaded.card);
+    reloaded.events.emit('shutdown');
+    const returned = make(I.MapScene, { from: 'bench' }); returned.flush();
+    assert.equal(movements.length, 1); assert.ok(returned.card);
+  }
+});
+
+test('入场中直接点击③可进关，不会迟到弹出关卡卡', () => {
+  const { I, make } = scenes(false); let completion;
+  const tween = I.fx.tween;
+  I.fx.tween = (s, obj, props, opt = {}) => {
+    if (opt.dur === I.GUIDANCE.introWalkMs) { completion = opt.onComplete; return; }
+    return tween(s, obj, props, opt);
+  };
+  const map = make(I.MapScene), node = map.nodes[2];
+  node.emit('pointerdown'); node.emit('pointerup'); completion(); map.flush(3000);
+  assert.equal(map.next.name, 'Level'); assert.equal(map.card, null);
+  assert.equal(map.introTimer, null);
+});
+
+test('入场轨迹在五比例 FIT 的安全区内，关卡卡不盖住③', () => {
+  const { I, make } = scenes(false); let motion;
+  const tween = I.fx.tween;
+  I.fx.tween = (s, obj, props, opt = {}) => {
+    if (opt.dur === I.GUIDANCE.introWalkMs) motion = { from: { x: obj.x, y: obj.y }, to: props, done: opt.onComplete };
+    else tween(s, obj, props, opt);
+  };
+  const map = make(I.MapScene);
+  const packSource = fs.readFileSync(path.join(root, 'src/pack.js'), 'utf8');
+  const pack = JSON.parse(packSource.slice(packSource.indexOf('Island.PACK = ') + 14).trim().replace(/;$/, ''));
+  const widths = ['lucky-walk', 'lucky-wave'].map(key => {
+    const png = Buffer.from(pack[key].split(',')[1], 'base64'); return 160 * png.readUInt32BE(16) / png.readUInt32BE(20);
+  });
+  const halfWidth = Math.max(...widths) / 2;
+  for (const [w, h] of [[1200, 900], [1232, 800], [1280, 800], [1440, 810], [1440, 720]]) {
+    const fit = Math.min(w / 1280, h / 800), left = (w - 1280 * fit) / 2, top = (h - 800 * fit) / 2;
+    for (let n = 0; n <= 100; n++) {
+      const t = n / 100, x = motion.from.x + (motion.to.x - motion.from.x) * t, y = motion.from.y + (motion.to.y - motion.from.y) * t;
+      assert.ok(x - halfWidth >= 24 && x + halfWidth <= 1256);
+      assert.ok(y - 160 >= 40 && y + 16 <= 760);
+      assert.ok(left + (x - halfWidth) * fit >= 0 && left + (x + halfWidth) * fit <= w);
+      assert.ok(top + (y - 160) * fit >= 0 && top + (y + 16) * fit <= h);
+    }
+  }
+  motion.done(); map.flush(2000);
+  assert.ok(map.card.y + 194 / 2 < map.nodes[2].y - 60);
 });

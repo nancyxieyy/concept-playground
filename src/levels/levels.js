@@ -6,9 +6,9 @@
   Island.COPY = {
     workshop: 'Lucky 工坊', coming: '即将到来', enter: '出发',
     back: '回工坊', replay: '再玩一次', beans: '星豆',
-    bench: 'Lucky 魔法台',
+    bench: '材料·工具·作品', intro: '先来这边', wrong: '放错地方啦', retry: '换你来做',
     task: '放进材料，选个工具', hint: '看这里',
-    passed: '通关', noHint: '没用提示', rotate: '请横过来', noScript: '请开启脚本后再玩'
+    passed: '通关', usedHint: '用过提示', usedDemo: '用过演示', rotate: '请横过来', noScript: '请开启脚本后再玩'
   };
   Island.LEVELS = [
     { id: 'materials', name: '整理材料', map: { x: 237, y: 628 }, available: false },
@@ -18,7 +18,7 @@
       placeholder: false, maxStars: 2, bg: 'bg-bench', tasks: [Island.COPY.task],
       concept: { name: '材料·工具·作品', line: '把话说清楚，作品更合心意' },
       bubbles: {}, hints: {},
-      tuning: { magnet: 64, idleHintMs: 20000, wrongToHint: 2, wrongToDemo: 3 }
+      tuning: { magnet: 64 }
     },
     { id: 'works', name: '我的作品', map: { x: 1058, y: 397 }, available: false }
   ];
@@ -32,7 +32,7 @@
     level.tasks.forEach(function (text, i) { Island.assertCopy(level.id + '.task' + i, text, 15); });
     if (level.concept) {
       Island.assertCopy(level.id + '.concept', level.concept.line, 20);
-      [Island.COPY.passed, Island.COPY.noHint].forEach(function (label) {
+      [Island.COPY.passed, Island.COPY.usedHint, Island.COPY.usedDemo].forEach(function (label) {
         Island.assertCopy(level.id + '.result', level.name + ' · ' + label, 20);
       });
     }

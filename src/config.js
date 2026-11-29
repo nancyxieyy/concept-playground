@@ -18,6 +18,8 @@
   Island.state = 'BOOT';
   Island.DESIGN = { w: 1280, h: 800 };
   Island.ZOOM_MAX = 1.6;
+  Island.GUIDANCE = { idleFirstMs: 20000, idleRepeatMs: 20000, wrongToHint: 2, wrongToDemo: 3, introWalkMs: 900, introCardMs: 2000 };
+
 
   Island.PAL = {
     ink: 0x4A3222,
