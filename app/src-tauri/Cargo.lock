@@ -338,7 +338,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "computer-island"
+name = "lucky-workshop"
 version = "0.1.0"
 dependencies = [
  "tauri",

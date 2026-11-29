@@ -2,7 +2,7 @@
 
 本轮未执行签名、公证、账号登录或分发。以下是以后获得授权后的工作顺序，不包含账号资料。
 
-1. 先确认正式 bundle identifier、显示名称和版本号，再决定分发方式。直接分发 Mac App 通常走 Developer ID 签名与公证；Mac App Store 是另一套提交流程，不混用。
+1. 当前 bundle identifier 为 `com.siliconaiedu.lucky-workshop`，显示名称为「Lucky 工坊」（Na 2026-11-29 决定）；签名前核对配置与版本号，再决定分发方式。直接分发 Mac App 通常走 Developer ID 签名与公证；Mac App Store 是另一套提交流程，不混用。
 2. 由有权限的人在 Mac 钥匙串准备有效的 Developer ID Application 证书及其私有部分，核对归属团队。不要把任何凭据、导出证书或认证资料写进仓库。
 3. 按届时 Tauri 2 文档配置签名身份及 hardened runtime，审核所需 entitlements。游戏不需要额外访问能力，不为了通过构建添加无关 entitlement。正式签名配置应单独审阅，本轮配置保持无签名身份。
 4. 构建 Apple 芯片发行包，使用系统签名验证工具确认 `.app` 的签名和嵌套组件完整。由授权人员通过本机安全存储完成公证认证，再使用 Tauri 的公证流程或 `xcrun notarytool` 提交适用的分发产物，等待成功结果并检查日志。

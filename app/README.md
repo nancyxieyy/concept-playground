@@ -1,4 +1,4 @@
-# 电脑小岛 · Mac App
+# Lucky 工坊 · Mac App
 
 面向 Apple 芯片、macOS 12 及以上。此阶段使用 Tauri 2，只生成 `.app` 和 `.dmg`，不配置发布签名、公证或自动更新。游戏界面和玩法沿用仓库根目录。
 
@@ -17,9 +17,9 @@ sh scripts/make-icons.sh
 npm run build:mac
 ```
 
-产物位于 `app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/电脑小岛.app` 和同级 `dmg/` 目录。首次构建会获取依赖；生成的 App 运行时使用包内资源。构建时不要设置签名、公证相关环境变量；工程没有配置签名身份。Apple 芯片构建工具可能自动附加运行所需的 ad-hoc 签名，这不等于 Developer ID 签名或公证。
+产物位于 `app/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Lucky 工坊.app` 和同级 `dmg/` 目录。DMG 文件名由 `productName` 决定，使用「Lucky 工坊」并带版本和架构信息；路径含空格，命令中请用引号包住。首次构建会获取依赖；生成的 App 运行时使用包内资源。构建时不要设置签名、公证相关环境变量；工程没有配置签名身份。Apple 芯片构建工具可能自动附加运行所需的 ad-hoc 签名，这不等于 Developer ID 签名或公证。
 
-依赖声明限制在 Tauri 稳定 2.x 主版本：npm `^2.0.0`、Cargo `2`，由首次安装和构建解析当时可用的稳定版本。本轮未联网核对最新补丁号，也未生成锁文件；成功后保留并提交 `app/package-lock.json` 和 `app/src-tauri/Cargo.lock`，让后续构建使用同一批版本。图标也请随代码提交。
+依赖声明限制在 Tauri 稳定 2.x 主版本：npm `^2.0.0`、Cargo `2`，由首次安装和构建解析当时可用的稳定版本。仓库已保留 `app/package-lock.json` 和 `app/src-tauri/Cargo.lock`；V4-04 仅手工把其中本地包名统一为 `lucky-workshop`，未联网或更新依赖版本。后续构建继续使用锁文件。图标也请随代码提交。
 
 图标脚本使用现有 `badge-island.png`，为非方形原图补奶油色边后调用 `npx --no-install tauri icon`。没有新增画稿。请在生成后检查 Dock 图标的小尺寸清晰度。
 
@@ -42,9 +42,9 @@ npm run build:mac
 
 后三个按键切换当前页面的网址参数并重载；未完成关卡重新开始，已完成进度保留。再按一次关闭，普通刷新后仍有效，彻底退出 App 再启动回默认入口。开启系统「减少动态效果」后，关闭 C 参数也不会强行恢复动态效果。网页的 `?reset=1`、`?unlock=all`、`?calm=1`、`?debug=1` 继续有效。
 
-存档仍使用 `localStorage` 的 `island2:v1`，通关、静音切换时立即写入。固定 identifier 和本地来源、非隐私模式是 WKWebView 保留数据的前提；本工程采用这些配置，不在退出或普通刷新时清理存档。Cmd+R 若被系统菜单处理为刷新，仍应读取同一份进度；若当前发布版菜单不提供刷新，可退出重开检查。**本轮只验证了读写逻辑，实际 WKWebView 退出重开与 Cmd+R 持久化尚未验证。**
+当前存档使用 `localStorage` 的 `apprentice:v1`，通关、静音切换时立即写入；旧课程键 `island2:v1` 不读、不写、不删除。固定 identifier 和本地来源、非隐私模式是 WKWebView 保留数据的前提；本工程采用这些配置，不在退出或普通刷新时清理存档。Cmd+R 若被系统菜单处理为刷新，仍应读取同一份进度；若当前发布版菜单不提供刷新，可退出重开检查。**本轮只验证了读写逻辑，实际 WKWebView 退出重开与 Cmd+R 持久化尚未验证。**
 
-`com.siliconaiedu.computer-island` 目前是占位标识，待 Na 确认。正式使用后不要随意更换，否则可能进入另一份数据目录。App 和原网页不共享存档；清理应用数据也会丢失进度。
+按 Na 2026-11-29 的改名决定，当前包标识为 `com.siliconaiedu.lucky-workshop`。本次改包标识会让 Tauri WebView 的 localStorage 换目录，旧包里的 `apprentice:v1` 进度不会自动带过来。旧标识 `com.siliconaiedu.computer-island` 的数据仍留在 `~/Library/WebKit/` 下，不会被删除；本轮未迁移或清理旧数据。详见 [改名记录](../docs/rename-lucky-workshop.md)。App 和原网页不共享存档；清理应用数据也会丢失进度。
 
 ## 打包范围与权限
 
@@ -57,7 +57,7 @@ npm run build:mac
 离线回归在仓库根目录运行：
 
 ```sh
-node --test tests/m1-layout.test.cjs tests/m2-app.test.cjs
+node --test tests/*.test.cjs
 ```
 
-出包后按 [M2 验证记录](../docs/m2-verification.md) 验收，重点是断网通关四关、字体音效、两关后刷新及重启、拖出窗口后松手、双击礼物与文件夹。还需测启动 3 秒、App 不超过 40MB、最小窗口和全屏。后续签名见 [SIGNING.md](SIGNING.md)，iPad 路线见 [IPAD.md](IPAD.md)。
+当前玩法按 [V4 P0 交接记录](../docs/v4-p0.md) 验收，改名按 [V4-04 改名记录](../docs/rename-lucky-workshop.md) 核对；重点是断网通关③、字体音效、进度与作品在刷新及重启后保留、拖放及先点再点。[M2 验证记录](../docs/m2-verification.md) 保留旧四关时期的历史事实。还需测启动 3 秒、App 不超过 40MB、最小窗口和全屏。后续签名见 [SIGNING.md](SIGNING.md)，iPad 路线见 [IPAD.md](IPAD.md)。

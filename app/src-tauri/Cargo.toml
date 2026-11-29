@@ -1,11 +1,11 @@
 [package]
-name = "computer-island"
+name = "lucky-workshop"
 version = "0.1.0"
-description = "电脑小岛"
+description = "Lucky 工坊"
 edition = "2021"
 
 [lib]
-name = "computer_island_lib"
+name = "lucky_workshop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

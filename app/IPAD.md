@@ -2,7 +2,7 @@
 
 本轮没有创建 iPad 工程或运行移动构建。Rust 入口已拆成桌面 `main.rs` 与共用 `lib.rs`，后者保留 `#[cfg_attr(mobile, tauri::mobile_entry_point)]` 和移动链接所需 crate 类型。
 
-以后确认要做时，在安装完整 Xcode、对应 SDK 和 Rust iOS targets 的 Mac 上，先确认正式 identifier 与开发团队，再在 `app/` 执行：
+以后确认要做时，在安装完整 Xcode、对应 SDK 和 Rust iOS targets 的 Mac 上，沿用「Lucky 工坊」及当前 identifier `com.siliconaiedu.lucky-workshop`，核对开发团队，再在 `app/` 执行：
 
 ```sh
 npm run sync
@@ -24,4 +24,4 @@ npx --no-install tauri ios dev
 
 按横屏宽高比 1.33–1.43 测试，覆盖不同 iPad、分屏和旋转恢复。沿用 FIT 保留完整 1280×800 玩法区；检查背景填充、HUD、任务牌与拖放目标。入口已有 `viewport-fit=cover`，后续必须读取 `env(safe-area-inset-*)` 为系统边缘与底部手势条预留空间，不能把现有桌面适配当成已实现 iPad 安全区。
 
-本地字体要在 WKWebView 加载后再画入 canvas；音效仍只在首次手势后恢复。验证前后台切换、锁屏返回、系统音量、静音开关与音频中断后的恢复。存档仍考虑本地 `island2:v1`，分别验收退出重启和更新保留；卸载后数据不保证保留，Mac 与 iPad 不自动同步。
+本地字体要在 WKWebView 加载后再画入 canvas；音效仍只在首次手势后恢复。验证前后台切换、锁屏返回、系统音量、静音开关与音频中断后的恢复。当前本课存档键为 `apprentice:v1`，旧课程键 `island2:v1` 不读、不写、不删除，分别验收退出重启和更新保留；卸载后数据不保证保留，Mac 与 iPad 不自动同步。

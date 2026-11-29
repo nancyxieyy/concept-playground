@@ -1,3 +1,3 @@
 fn main() {
-    computer_island_lib::run();
+    lucky_workshop_lib::run();
 }
