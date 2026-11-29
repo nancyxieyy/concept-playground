@@ -31,6 +31,7 @@
       scene: [Island.BootScene, Island.MapScene, Island.LevelScene]
     });
     Island.game = game;
+    Island.orientation.attach(game);
   }
 
   if (document.fonts && document.fonts.load) {
@@ -54,6 +55,7 @@
   }
 
   function onKey(e) {
+    if (Island.portrait) return;
     Island.sfx.unlock();
     // Option 会改变 e.key 的字符；物理键位在 Mac 上仍然稳定。
     if (e.shiftKey && e.altKey && !e.metaKey && !e.ctrlKey) {

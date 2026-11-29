@@ -50,15 +50,15 @@ test('坏 JSON、错误字段、异常数值逐项修复；快照不泄漏可变
   const r = storage(JSON.stringify({ version: 1, progress: { muted: 'false', seenIntro: [], levels: {
     bench: { cleared: true, stars: 999, miss: -10, hint: '2' }, materials: { cleared: 'true', stars: 3 }, stranger: { cleared: true, stars: 3 }
   } }, works: [null, {}, work(), work()] }));
-  assert.equal(r.I.store.totalStars(), 3);
+  assert.equal(r.I.store.totalStars(), 2);
   assert.equal(r.I.store.muted(), false);
   assert.equal(r.I.store.seenIntro(), false);
   const snapshot = r.I.store.snapshot();
   assert.equal(snapshot.works.length, 1);
-  assert.deepEqual(plain(snapshot.progress.levels.bench), { cleared: true, stars: 3, miss: 0, hint: 0 });
+  assert.deepEqual(plain(snapshot.progress.levels.bench), { cleared: true, stars: 2, miss: 0, hint: 0 });
   snapshot.progress.levels.bench.stars = 100;
   snapshot.works[0].title = 'changed';
-  assert.equal(r.I.store.totalStars(), 3);
+  assert.equal(r.I.store.totalStars(), 2);
   assert.equal(r.I.store.snapshot().works[0].title, '小猫相框');
 });
 
@@ -174,7 +174,7 @@ test('玩法完成先落盘再演出；结算挑战挂点隐藏', () => {
   context.localStorage.setItem = (_, value) => { order.push('save'); assert.equal(JSON.parse(value).works.length, 1); };
   I.sfx.play = sound => { if (sound === 'win') order.push('win'); };
   level.win(work()); assert.deepEqual(order, ['save', 'win']);
-  const card = I.ui.concept(level, level.cfg, 3, () => {}, () => {});
+  const card = I.ui.concept(level, level.cfg, 2, () => {}, () => {});
   assert.equal(card.challengeSlot.visible, false);
   assert.equal(level.cfg.challenge, null);
 });
@@ -190,4 +190,109 @@ test('新素材离线包与源文件一致，入口不再加载旧关，文案�
   const { I } = runtime();
   const copy = new Set(fs.readFileSync(path.join(root, 'docs/v4-copy.txt'), 'utf8').trim().split('\n'));
   for (const line of [...Object.values(I.COPY), ...I.LEVELS.map(l => l.name), ...I.LEVELS.flatMap(l => l.tasks)]) assert.ok(copy.has(line), line);
+});
+
+test('结算按钮回地图、刷新完成标记、重玩去重与历史最佳增量奖励', () => {
+  for (const calm of [false, true]) {
+    const { I, make, load } = scenes(calm);
+    for (const [hints, stars, gained] of [[1, 1, 1], [0, 2, 1], [1, 1, 0], [0, 2, 0]]) {
+      const level = make(I.LevelScene, { id: 'bench' }); level.flush();
+      level.coach.hints = hints;
+      level.win(work()); level.win(work()); // 重复完成通知不能重复记奖。
+      level.flush(2000);
+      assert.equal(level.earnedStars, gained);
+      assert.equal(level.resultCard.slots.filter(s => s._earned).length, stars);
+      assert.equal(level.resultCard.challengeSlot.visible, false);
+      assert.ok(texts(level).some(o => o.text === '+' + gained + ' 星豆'));
+      assert.equal(level.counter.list.find(o => o.type === 'text').text, String(I.store.totalStars()));
+      const button = level.resultCard.next;
+      button.emit('pointerdown'); button.emit('pointerup', { worldX: 800, worldY: 626 });
+      assert.equal(level.next.name, 'Map'); assert.equal(level.next.data.justCleared, 'bench');
+      level.events.emit('shutdown');
+      load('store.js');
+      const map = make(I.MapScene, level.next.data); map.flush();
+      assert.equal(map.nodes[2].cleared, true); assert.equal(map.nodes[2].mark.visible, true);
+      assert.equal(map.nodes[2].stars.length, 2);
+      assert.equal(map.nodes[2].face.key, 'ui-node-done');
+      assert.equal(map.nodes.filter(n => n.unlocked).length, 1);
+      assert.equal(I.store.snapshot().works.length, 1);
+      map.events.emit('shutdown');
+    }
+    const replay = make(I.LevelScene, { id: 'bench' }); replay.flush();
+    replay.win(work()); replay.flush(2000);
+    let restarted;
+    replay.scene.restart = data => { restarted = data; };
+    replay.resultCard.again.emit('pointerdown');
+    replay.resultCard.again.emit('pointerup', { worldX: 550, worldY: 626 });
+    assert.equal(restarted.id, 'bench');
+    replay.events.emit('shutdown');
+    const fresh = make(I.LevelScene, restarted); fresh.flush();
+    assert.equal(fresh.won, false); assert.equal(fresh.bench.model.material, null);
+    assert.equal(fresh.coach.hints, 0); assert.equal(I.store.starsOf('bench'), 2);
+  }
+});
+
+test('五种比例下真实地图/台面/结算 HUD 和按钮均在画布内，resize 监听随离场清理', () => {
+  const { I, make, context, load } = scenes(true);
+  const background = I.layout.background;
+  load('layout.js'); I.layout.background = background;
+  const sizes = [[1200, 900], [1232, 800], [1280, 800], [1440, 810], [1440, 720]];
+  function inside(obj, width, height, offset = { x: 0, y: 0 }) {
+    const fit = Math.min(width / 1280, height / 800);
+    const left = (width - 1280 * fit) / 2, top = (height - 800 * fit) / 2;
+    const x = obj.x + offset.x, y = obj.y + offset.y;
+    assert.ok(left + (x - obj.width * obj.originX) * fit >= -0.01);
+    assert.ok(left + (x + obj.width * (1 - obj.originX)) * fit <= width + 0.01);
+    assert.ok(top + (y - obj.height * obj.originY) * fit >= -0.01);
+    assert.ok(top + (y + obj.height * (1 - obj.originY)) * fit <= height + 0.01);
+  }
+  for (const Class of [I.MapScene, I.LevelScene]) {
+    context.window.innerWidth = 1280; context.window.innerHeight = 800;
+    const scene = make(Class, { id: 'bench' }); scene.flush();
+    for (const [width, height] of sizes) {
+      context.window.innerWidth = width; context.window.innerHeight = height;
+      const fit = Math.min(width / 1280, height / 800);
+      const left = (width - 1280 * fit) / 2, top = (height - 800 * fit) / 2;
+      scene.game.canvas.getBoundingClientRect = () => ({ left, top, right: left + 1280 * fit, bottom: top + 800 * fit, width: 1280 * fit, height: 800 * fit });
+      scene.game.canvas.parentElement.getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: height });
+      scene.scale.emit('resize');
+      for (const object of [scene.home, scene.task, scene.beads, scene.hintBtn, scene.mute, scene.counter].filter(Boolean)) inside(object, width, height);
+      if (scene.card) {
+        for (const object of scene.card.list.filter(o => o.type === 'text' || o.input)) inside(object, width, height, scene.card);
+      }
+      if (scene.bench) {
+        for (const object of [...scene.bench.cards, ...Object.values(scene.bench.slots), ...Object.values(scene.bench.commands), scene.bench.runButton]) inside(object, width, height);
+      }
+    }
+    if (scene.bench) {
+      scene.win(work()); scene.flush(2000);
+      for (const [width, height] of sizes) {
+        for (const object of [scene.resultCard.again, scene.resultCard.next]) {
+          assert.ok(object.width >= 64 && object.height >= 64);
+          inside(object, width, height, scene.resultCard.root);
+        }
+      }
+    }
+    scene.events.emit('shutdown'); assert.equal(scene.scale.listenerCount('resize'), 0);
+  }
+});
+
+test('当前文案、结算两档与节点改名完整进入清单，素材同步保留 pack', () => {
+  const { I, make } = scenes(true);
+  const copy = new Set(fs.readFileSync(path.join(root, 'docs/v4-copy.txt'), 'utf8').trim().split('\n'));
+  assert.equal(I.LEVELS[1].name, '指挥 Lucky');
+  for (const hints of [0, 1]) {
+    const scene = make(I.LevelScene, { id: 'bench' }); scene.flush();
+    scene.coach.hints = hints; scene.win(work()); scene.flush(2000);
+    for (const obj of texts(scene)) {
+      if (/^[\d+/]+$/.test(obj.text)) continue;
+      assert.ok(copy.has(obj.text), obj.text);
+      assert.equal(I.assertCopy('p0-visible', obj.text, 20), true);
+    }
+  }
+  const sync = fs.readFileSync(path.join(root, 'app/scripts/sync-www.mjs'), 'utf8');
+  assert.match(sync, /new Set\(\['index.html', 'src'/);
+  assert.match(sync, /await cp\(resolve\(root, file\), resolve\(dest, file\), \{ recursive: true \}\)/);
+  const boot = fs.readFileSync(path.join(root, 'src/scenes/Boot.js'), 'utf8');
+  assert.match(boot, /Island.PACK/);
 });

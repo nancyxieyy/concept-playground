@@ -7,14 +7,15 @@
     workshop: 'Lucky 工坊', coming: '即将到来', enter: '出发',
     back: '回工坊', replay: '再玩一次', beans: '星豆',
     bench: 'Lucky 魔法台',
-    task: '放进材料，选个工具', hint: '看这里'
+    task: '放进材料，选个工具', hint: '看这里',
+    passed: '通关', noHint: '没用提示', rotate: '请横过来', noScript: '请开启脚本后再玩'
   };
   Island.LEVELS = [
     { id: 'materials', name: '整理材料', map: { x: 237, y: 628 }, available: false },
-    { id: 'instructions', name: '支使 Lucky', map: { x: 517, y: 600 }, available: false },
+    { id: 'instructions', name: '指挥 Lucky', map: { x: 517, y: 600 }, available: false },
     {
       id: 'bench', name: '材料·工具·作品', map: { x: 805, y: 553 }, available: true,
-      placeholder: false, bg: 'bg-bench', tasks: [Island.COPY.task],
+      placeholder: false, maxStars: 2, bg: 'bg-bench', tasks: [Island.COPY.task],
       concept: { name: '材料·工具·作品', line: '把话说清楚，作品更合心意' },
       bubbles: {}, hints: {},
       tuning: { magnet: 64, idleHintMs: 20000, wrongToHint: 2, wrongToDemo: 3 }
@@ -23,7 +24,7 @@
   ];
   Island.LEVELS.forEach(function (level) {
     // 挑战暂不呈现；以后填入挑战 id，并在结算卡挂点接入。
-    level.challenge = null;
+    if (level.challenge == null) level.challenge = null;
     level.tasks = level.tasks || [];
     level.bubbles = level.bubbles || {};
     level.hints = level.hints || {};
@@ -31,7 +32,9 @@
     level.tasks.forEach(function (text, i) { Island.assertCopy(level.id + '.task' + i, text, 15); });
     if (level.concept) {
       Island.assertCopy(level.id + '.concept', level.concept.line, 20);
-      Island.assertCopy(level.id + '.result', level.name + ' · 过关', 20);
+      [Island.COPY.passed, Island.COPY.noHint].forEach(function (label) {
+        Island.assertCopy(level.id + '.result', level.name + ' · ' + label, 20);
+      });
     }
     Object.keys(level.bubbles).forEach(function (k) { Island.assertCopy(level.id + '.bubble.' + k, level.bubbles[k], 12); });
     Object.keys(level.hints).forEach(function (k) { Island.assertCopy(level.id + '.hint.' + k, level.hints[k], 12); });

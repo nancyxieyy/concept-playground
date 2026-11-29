@@ -251,6 +251,7 @@
       c.alignRight = function (right) { edge = { right: right }; c.x = right - c.width / 2; };
       c.setCount = function (n) {
         text.setText(String(n) + (opt.label ? ' 星豆' : ''));
+        Island.assertCopy('ui.beans', text.text, 20);
         var w = Math.max(100, text.width + 76);
         plate.resize(w, h);
         icon.x = -w / 2 + 30;
@@ -365,16 +366,18 @@
       return c;
     },
 
-    concept: function (scene, cfg, stars, onContinue, onReplay) {
+    concept: function (scene, cfg, stars, onContinue, onReplay, gained) {
       var root = scene.add.container(700, 410).setDepth(1100);
       var scrim = scene.add.rectangle(-60, -10, 1800, 1200, 0x1E2A44, 0.45);
       var panel = slice(scene, 'ui-panel-9slice', 0, 20, 600, 500, 48);
-      var tag = Island.ui.nametag(scene, 0, -230, cfg.name + ' · 过关', 'mint');
+      var rating = stars >= 2 ? Island.COPY.noHint : Island.COPY.passed;
+      var tag = Island.ui.nametag(scene, 0, -230, cfg.name + ' · ' + rating, 'mint');
       var slots = [];
-      for (var i = 0; i < 3; i++) {
+      var count = cfg.maxStars || 2;
+      for (var i = 0; i < count; i++) {
         var earned = i < stars;
-        var h = i === 1 ? 132 : 110;
-        var star = scene.add.image((i - 1) * 120, -120 + (i === 1 ? -16 : 0), earned ? 'prop-star-lit' : 'prop-star-dim');
+        var h = 110;
+        var star = scene.add.image((i - (count - 1) / 2) * 140, -120, earned ? 'prop-star-lit' : 'prop-star-dim');
         star.setDisplaySize(h, h * 0.96);
         star._earned = earned;
         slots.push(star);
@@ -382,8 +385,8 @@
       var title = scene.add.text(0, -20, cfg.concept.name, Island.style(52)).setOrigin(0.5);
       var line = scene.add.text(0, 56, cfg.concept.line, Island.bodyStyle(28, '#8C6950')).setOrigin(0.5);
       var pill = Island.ui.beans(scene, 0, 126, { label: true });
-      pill.setCount('+' + stars);
-      var again = Island.ui.button(scene, -150, 216, 180, 60, Island.COPY.replay, onReplay, { kind: 'secondary', states: ['MODAL'] });
+      pill.setCount('+' + (gained == null ? stars : gained));
+      var again = Island.ui.button(scene, -150, 216, 180, 64, Island.COPY.replay, onReplay, { kind: 'secondary', states: ['MODAL'] });
       var next = Island.ui.button(scene, 100, 216, 200, 72, Island.COPY.back, onContinue, { states: ['MODAL'] });
       root.add([scrim, panel, tag, title, line, pill, again, next].concat(slots));
       if (!Island.MOTION.calm) {
@@ -391,10 +394,11 @@
         Island.fx.tween(scene, root, { scaleX: 1, scaleY: 1 }, { dur: 420, ease: 'Back.easeOut' });
       }
       scene.hud.add(root);
+      Island.layout.watch(scene, function (rect) { root.setPosition(rect.centerX + 60, rect.centerY + 10); });
       // 挑战挂点默认不可见，只有后续明确提供内容时才挂入。
       var challengeSlot = scene.add.container(0, 0).setVisible(false);
       root.add(challengeSlot);
-      return { root: root, slots: slots, challengeSlot: challengeSlot };
+      return { root: root, slots: slots, challengeSlot: challengeSlot, again: again, next: next, reward: pill };
     },
 
     decor: function (scene, obj, states) {
