@@ -17,7 +17,7 @@ function runtime(search = '?debug=1&qa=tour') {
   const context = vm.createContext({
     window: { innerWidth: 1280, innerHeight: 800, matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} },
     location: new URL('file:///game/index.html' + search), URL, URLSearchParams, console,
-    document: { title: '电脑小岛' },
+    document: { title: 'Lucky 工坊' },
     localStorage: { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) },
     performance: { now: () => 1 }, requestAnimationFrame: f => f(),
     Phaser: { Scene: class {}, Geom: { Rectangle: class { static Contains() {} }, Circle: class { static Contains() {} } }, Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }

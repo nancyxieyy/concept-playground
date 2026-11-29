@@ -24,6 +24,8 @@
 
 ## 验证与交接
 
+V4-04 已将 App 名称统一为「Lucky 工坊」，包标识为 `com.siliconaiedu.lucky-workshop`。改包标识后旧 App 的 `apprentice:v1` 进度不会自动带入，旧数据保留；改动清单、字体缺字和验证边界见 [改名记录](docs/rename-lucky-workshop.md)。
+
 完整检查运行 `node --test tests/*.test.cjs`，其中一项会同步资源到 `app/www`。只跑非构建检查可用 `node --test --test-skip-pattern='同步可从任意目录' tests/*.test.cjs`。本机 Node 22 不接受 `node --test tests/` 的目录写法，通配符覆盖同一批测试。
 
 本轮改动清单、A1–A11 自查与外部验收步骤见 [V4 P0 交接记录](docs/v4-p0.md)。作品结构见 [work-format-v0.md](docs/work-format-v0.md)。M1、M2、UI polish、V4-01/02 文档保留历史记录，当前状态以 V4 P0 记录为准。

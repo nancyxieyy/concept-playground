@@ -2,5 +2,5 @@
 pub fn run() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
-        .expect("电脑小岛启动失败");
+        .expect("Lucky 工坊启动失败");
 }

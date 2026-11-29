@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "电脑小岛",
+  "productName": "Lucky 工坊",
   "version": "0.1.0",
-  "identifier": "com.siliconaiedu.computer-island",
+  "identifier": "com.siliconaiedu.lucky-workshop",
   "build": {
     "frontendDist": "../www"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "电脑小岛",
+        "title": "Lucky 工坊",
         "width": 1280,
         "height": 800,
         "minWidth": 960,
