@@ -6,7 +6,7 @@
   Island.COPY = {
     workshop: 'Lucky 工坊', coming: '即将到来', enter: '出发',
     back: '回工坊', replay: '再玩一次', beans: '星豆',
-    bench: 'Lucky 魔法台', ready: '魔法台正在准备中',
+    bench: 'Lucky 魔法台',
     task: '放进材料，选个工具', hint: '看这里'
   };
   Island.LEVELS = [
@@ -14,7 +14,7 @@
     { id: 'instructions', name: '支使 Lucky', map: { x: 517, y: 600 }, available: false },
     {
       id: 'bench', name: '材料·工具·作品', map: { x: 805, y: 553 }, available: true,
-      placeholder: true, bg: 'bg-bench', tasks: [Island.COPY.task],
+      placeholder: false, bg: 'bg-bench', tasks: [Island.COPY.task],
       concept: { name: '材料·工具·作品', line: '把话说清楚，作品更合心意' },
       bubbles: {}, hints: {},
       tuning: { magnet: 64, idleHintMs: 20000, wrongToHint: 2, wrongToDemo: 3 }

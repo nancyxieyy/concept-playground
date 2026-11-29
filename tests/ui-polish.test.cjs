@@ -107,12 +107,14 @@ test('任务牌和气泡不含文件后缀；物品小标签保留；新文案�
   assert.deepEqual(added, []);
 });
 
-test('③ 占位只显示准备提示，不产生可完成步骤', () => {
+test('③ 显示真实三槽、材料与指令，不自动通关', () => {
   const { I, scene } = runtime(); const s = scene();
   I.IMPL.bench.create(s, I.LEVELS[2]);
-  assert.deepEqual(texts(s).map(o => o.text), [I.COPY.ready]);
+  assert.ok(texts(s).some(o => o.text === I.BENCH_COPY.step));
+  assert.equal(s.bench.cards.length, 4);
+  assert.equal(Object.keys(s.bench.slots).length, 3);
   assert.equal(s.won, undefined);
-  assert.equal(s.coach.demo, undefined);
+  assert.equal(typeof s.coach.demo, 'function');
 });
 
 test('巡检双参数门控；仅 debug 或仅 qa 均不启动；存档不读写、不重置', () => {
@@ -128,7 +130,7 @@ test('巡检双参数门控；仅 debug 或仅 qa 均不启动；存档不读写
   assert.deepEqual([...saved], before);
 });
 
-test('占位巡检只有地图和③初始画面；每屏 2500ms，退出清定时器', () => {
+test('巡检覆盖地图、初始、做偏、演示、结算；退出清定时器', () => {
   const { I, scene, context } = runtime();
   const seen = [];
   I.qa.screens.forEach((screen, i) => {
@@ -140,12 +142,12 @@ test('占位巡检只有地图和③初始画面；每屏 2500ms，退出清定�
     assert.equal(context.document.title, 'qa:' + screen.name);
     assert.equal(s.input.enabled, false);
     assert.equal(s.coach.armed, false);
-    assert.equal(s.timers[0].delay, 2500);
+    assert.equal(s.timers[0].delay, screen.hold);
     if (screen.result) assert.ok(s.result);
     s.timers[0].fn();
     const next = I.qa.screens[(i + 1) % I.qa.screens.length];
     assert.equal(s.next.name, next.scene); assert.equal(s.next.data.qaScreen, next);
     s.events.emit('shutdown'); assert.equal(s.timers[0].removed, true);
   });
-  assert.deepEqual(seen, ['qa:map', 'qa:bench-initial']);
+  assert.deepEqual(seen, ['qa:map', 'qa:bench-initial', 'qa:bench-vague', 'qa:bench-demo', 'qa:bench-result']);
 });
