@@ -9,16 +9,25 @@
     step: '把话说清楚，再按开始', vagueHint: '它不懂「弄好看点」',
     choose: '先点物品，再点槽位',
     moving: '材料滑进来了', working: '工具正在做', done: '作品做好了',
-    demo: '看我做一遍', retry: '现在请你自己做一遍'
+    demo: '看我做一遍', retry: Island.COPY.retry,
+    materialStep: '先放进一份材料', toolStep: '选个工具试试看',
+    instructionStep: '选一句话告诉 Lucky', runStep: '准备好了，按开始'
   };
   var B = Island.BENCH_BUBBLES = {
-    question: '你想要哪一种？', material: '照片放进材料槽', tool: '工具放进工具槽',
+    question: '你想要哪一种？', material: '先选一份材料', tool: '先选一个工具',
     output: '作品会出现在这里', missing: '还要放材料和工具', instruction: '先选一句话',
-    brush: '画笔涂上了颜色', scissors: '照片被剪开了', hint: '看看样张，再选工具'
+    brush: '画笔涂上了颜色', scissors: '照片被剪开了', hint: Island.COPY.hint, wrong: Island.COPY.wrong
   };
   Object.keys(C).forEach(function (k) { Island.assertCopy('bench.' + k, C[k], 20); });
   Island.assertCopy('bench.demoBubble', C.demo, 12);
   Object.keys(B).forEach(function (k) { Island.assertCopy('bench.bubble.' + k, B[k], 12); });
+
+  // 穷举任务牌 + 步骤句 + 气泡，包含异步反馈和演示结束时的组合。
+  Object.values(C).forEach(function (step) {
+    Object.values(B).concat([C.demo, C.retry]).forEach(function (bubble) {
+      Island.assertCopy('bench.screen', Island.COPY.task + step + bubble, 35);
+    });
+  });
 
   // 样张和实际作品共用这一画法；照片裁去原图自带的米色边框。
   function picture(scene, x, y, kind) {
@@ -56,7 +65,7 @@
       var api = scene.api;
       var model = { phase: 'edit', material: null, tool: null, instruction: null, result: null };
       var cards = [], slots = {}, commands = {}, selected = null, resultArt = null, moving = null;
-      var timers = [], stopped = false;
+      var timers = [], stopped = false, correction = null;
       api.placeLucky(200, 585, { pose: 'point', h: 210 });
       var step = Island.ui.tag(scene, 640, 178, C.step, 'cream');
       var sample = scene.add.container(1090, 285).setDepth(10);
@@ -74,6 +83,15 @@
       }
       function say(line) { api.say(line, 'hint'); }
       function status(line, kind) { step.setKind(kind || 'cream', line); }
+      function guidance() {
+        if (model.phase !== 'edit') return;
+        var id = !model.material ? 'material' : !model.tool || correction === 'tool' && model.tool !== 'frame' ? 'tool' :
+          !model.instruction || correction === 'instruction' && model.instruction !== 'clear' ? 'instruction' : 'run';
+        var target = id === 'material' ? slots.material : id === 'tool' ? (model.tool ? cards[1] : slots.tool) :
+          id === 'instruction' ? commands.clear : runButton;
+        api.setStep({ id: id, goal: target, hint: B.wrong, demo: demo });
+        status(C[id + 'Step']);
+      }
       function select(card) {
         selected = card;
         cards.forEach(function (c) { c.glow.setAlpha(c === card ? 1 : 0); });
@@ -102,12 +120,10 @@
         cards.forEach(function (other) { if (other !== card && other.slot === id) home(other); });
         card.slot = id; model[id] = card.kind;
         Island.drag.park(card, slots[id].x, slots[id].y);
-        select(null); clearResult(); refresh(); status(C.step);
+        select(null); clearResult(); refresh(); guidance();
       }
       function miss(line) {
         api.miss(line);
-        // coach 负责计数；提示统一用奶黄气泡。第三次由演示自己的提示接管。
-        if (model.phase === 'edit') say(line);
       }
       function reject(card) {
         if (!editable()) return;
@@ -117,8 +133,12 @@
         Island.fx.shakeBack(scene, card, dest, function () {
           if (!active()) return;
           card.setScale(1); card.rotation = 0;
-          model.phase = 'edit'; scene.locked = false;
-          miss(card.slotType === 'material' ? B.material : B.tool);
+          function settled() {
+            // 减少动效时弹回早于 drag 的 40ms 释放，等松手收尾后再反馈。
+            if (Island.drag.busy) { later(50, settled); return; }
+            model.phase = 'edit'; scene.locked = false; miss(B.wrong);
+          }
+          settled();
         });
       }
       function put(card, id) {
@@ -176,7 +196,7 @@
       });
       function choose(id) {
         if (!editable() || Island.drag.busy) return;
-        model.instruction = id; clearResult(); select(null); refresh(); status(C.step);
+        model.instruction = id; clearResult(); select(null); refresh(); guidance();
       }
       ['vague', 'clear'].forEach(function (id, i) {
         var button = Island.ui.button(scene, 465 + i * 310, 710, 286, 64, C[id], function () { choose(id); },
@@ -190,7 +210,9 @@
       function reset() {
         clearResult(); cards.forEach(home);
         model.material = model.tool = model.instruction = null;
-        refresh(); unlock(); status(C.retry);
+        correction = null; refresh(); unlock(); guidance();
+        scene.coach.endDemo(); scene.input.enabled = !Island.QA_TOUR;
+        status(C.retry); say(C.retry);
       }
       function resultFor() {
         if (model.tool === 'brush') return 'painted-cat';
@@ -223,7 +245,9 @@
         say(B.question);
         // 留出完整的做偏观察时间，第三次也先展示相同结果，再演示。
         later(1000, function () {
-          unlock(); miss(B.question);
+          unlock(); correction = model.tool !== 'frame' ? 'tool' : 'instruction';
+          guidance(); status(model.tool === 'frame' ? C.vagueHint : B[model.tool]);
+          miss(B.question);
           if (model.phase === 'edit') scene.lucky.confused();
         });
       }
@@ -250,17 +274,21 @@
       }
       function demo() {
         if (!editable()) return;
-        lock('demo'); clearResult(); status(C.demo); say(C.demo);
+        scene.coach.beginDemo();
+        lock('demo'); scene.input.enabled = false; clearResult(); status(C.demo); say(C.demo);
+        Island.fx.tween(scene, cards[0], { x: slots.material.x, y: slots.material.y }, { dur: 500 });
         later(600, function () {
           place(cards[0], 'material'); status(C.demo);
+          Island.fx.tween(scene, cards[1], { x: slots.tool.x, y: slots.tool.y }, { dur: 500 });
           later(600, function () {
             place(cards[1], 'tool'); model.instruction = 'clear'; refresh(); status(C.demo);
-            later(700, function () { play(true); });
+            Island.fx.blink(scene, commands.clear);
+            later(700, function () { Island.fx.blink(scene, runButton); play(true); });
           });
         });
       }
       api.onRun = run;
-      api.setStep({ goal: slots.tool, hint: B.hint, demo: demo });
+      guidance();
       // 场景局部接口用于真实流程的回归与巡检，不挂在全局实现上。
       scene.bench = { model: model, cards: cards, slots: slots, commands: commands, runButton: runButton,
         select: select, put: put, choose: choose, run: run, demo: demo, sample: sample,

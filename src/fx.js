@@ -277,7 +277,7 @@
         targets: ring,
         scaleX: sx * 1.15,
         scaleY: sy * 1.15,
-        duration: 400,
+        duration: 200,
         yoyo: true,
         repeat: 2,
         ease: 'Sine.easeInOut',

@@ -155,10 +155,7 @@
         },
         setStep: function (opt) {
           opt = opt || {};
-          scene.coach.goal = opt.goal || null;
-          scene.coach.hintLine = opt.hint || '';
-          scene.coach.demo = opt.demo || null;
-          scene.coach.touch();
+          scene.coach.setStep(opt);
         },
         miss: function (text) { return scene.coach.miss(text); },
         good: function (x, y) {
@@ -250,7 +247,7 @@
     }
 
     exitHome() {
-      if (Island.state !== 'PLAY' || this.won) return;
+      if (Island.state !== 'PLAY' || this.won || this.locked) return;
       this.leave(false);
     }
 

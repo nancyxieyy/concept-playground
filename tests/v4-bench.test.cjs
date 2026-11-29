@@ -1,52 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runtime, texts, root } = require('./helpers/polish-runtime.cjs');
 const plain = v => JSON.parse(JSON.stringify(v));
 
-// 真实关卡、coach、drag、存档与结算入口；虚拟时钟按绝对时间执行。
-// 不模拟像素渲染；补间保留时序，避免同步替身掩盖演示与拖放竞争。
-function bench(search = '') {
-  const r = runtime(search), I = r.I;
-  r.load('coach.js'); r.load('drag.js'); r.load('scenes/LevelScene.js');
-  const s = r.scene();
-  s.input = new EventEmitter(); s.input.setDefaultCursor = () => {};
-  s.cfg = I.LEVELS[2]; s.won = false; s.locked = false;
-  s.task = I.ui.task(s); s.beads = I.ui.beads(s, 1);
-  s.lucky.happy = () => {};
-  s.sayings = []; s.lucky.say = (line, tone) => s.sayings.push({ line, tone });
-  s.lucky.hint = line => s.lucky.say(line, 'hint');
-  s.coach = I.coach.attach(s, s.cfg.tuning);
-  s.api = I.LevelScene.prototype.makeApi.call(s);
-  s.win = I.LevelScene.prototype.win.bind(s);
-  s.showCard = stars => { s.resultCard = I.ui.concept(s, s.cfg, stars, () => {}, () => {}); };
-  I.fx.confetti = () => {};
-  s.time.now = 0; const queue = [];
-  s.time.delayedCall = (delay, fn) => { const t = { at: s.time.now + delay, fn, removed: false, remove() { this.removed = true; } }; queue.push(t); return t; };
-  s.advance = ms => {
-    const end = s.time.now + ms; let n = 0;
-    while (true) {
-      const t = queue.filter(t => !t.removed && t.at <= end).sort((a, b) => a.at - b.at)[0];
-      if (!t) break;
-      assert.ok(++n < 500); t.removed = true; s.time.now = t.at; t.fn();
-    }
-    s.time.now = end;
-  };
-  I.fx.tween = (scene, obj, props, opt = {}) => s.time.delayedCall(I.MOTION.calm ? 16 : (opt.dur || 200), () => {
-    Object.assign(obj, props); if (opt.onComplete) opt.onComplete();
-  });
-  I.fx.shakeBack = (scene, obj, home, done) => I.fx.tween(scene, obj, home, { dur: 380, onComplete: done });
-  I.IMPL.bench.create(s, s.cfg);
-  s.tap = obj => { obj.emit('pointerdown', pointer(obj.x, obj.y)); obj.emit('pointerup', pointer(obj.x, obj.y)); s.input.emit('pointerup', pointer(obj.x, obj.y)); };
-  s.tapCard = index => { const obj = s.bench.cards[index]; obj.emit('pointerdown', pointer(obj.x, obj.y)); s.input.emit('pointerup', pointer(obj.x, obj.y)); };
-  s.fill = (tool = 1, instruction = 'vague') => {
-    s.tapCard(0); s.tap(s.bench.slots.material); s.tapCard(tool); s.tap(s.bench.slots.tool); s.tap(s.bench.commands[instruction]);
-  };
-  return { ...r, s, b: s.bench };
-}
-function pointer(x, y, id = 1, wasTouch = false) { return { id, worldX: x, worldY: y, wasTouch }; }
+const { bench, pointer } = require('./helpers/bench-runtime.cjs');
 
 for (const calm of [false, true]) {
   test(`只点不拖：固定做偏后改清楚即通关，作品同次保存；calm=${calm}`, () => {
@@ -121,7 +80,7 @@ test('放错槽弹回、奶黄提示，连续三次自动演示；不完整配�
     if (i < 2) assert.equal(b.model.material, null);
   }
   assert.equal(b.model.phase, 'demo'); assert.equal(s.coach.misses, 3);
-  assert.ok(s.sayings.some(o => o.line === '照片放进材料槽' && o.tone === 'hint'));
+  assert.ok(s.sayings.some(o => o.line === '放错地方啦' && o.tone === 'hint'));
   s.advance(5000); assert.equal(s.won, false); assert.equal(I.store.snapshot().works.length, 0);
   b.run(); assert.equal(b.model.phase, 'edit');
   assert.equal(s.sayings.at(-1).line, '还要放材料和工具');
@@ -177,14 +136,27 @@ test('演出、演示和结算等待中离场取消回调，不保存迟到的�
   }
 });
 
-test('巡检走实际做偏、演示和结算流程，始终不访问存档', () => {
-  const { I, s, b, saved } = bench('?debug=1&qa=tour');
-  s.scene = { start() {} }; // 依次推进巡检的索引，场景各自重新创建。
-  I.qa.ready(s); s.advance(2500); I.qa.ready(s); s.advance(2500);
-  I.qa.ready(s); s.advance(2400); assert.equal(b.model.result, 'tilted-cat'); s.advance(2600);
-  I.qa.ready(s); s.advance(6500); assert.equal(b.model.phase, 'edit'); assert.equal(s.won, false); s.advance(500);
-  I.qa.ready(s); s.advance(3000); assert.equal(s.won, true); assert.ok(s.resultCard);
-  assert.equal(saved.size, 0); assert.equal(s.input.enabled, false);
+test('巡检所有关卡状态走真实流程，始终不访问存档', () => {
+  const r = bench('?debug=1&qa=tour'), { I, saved, context } = r;
+  for (const screen of I.qa.screens) {
+    const { s, b } = bench('?debug=1&qa=tour');
+    // 使用同一个 qa 游标与隔离存档，执行实际 bench/coach。
+    if (screen.scene === 'Map') { s.bench = null; s.refreshCard = () => {}; }
+    s.scene = { start() {} };
+    I.qa.ready(s); s.advance(screen.settle || 0);
+    assert.equal(context.document.title, 'qa:' + screen.name);
+    if (screen.action === 'vague') assert.equal(b.model.result, 'tilted-cat');
+    if (screen.action === 'demo') assert.equal(b.model.phase, 'demo');
+    if (screen.action === 'idle') assert.equal(s.coach.tier, 1);
+    if (screen.action === 'wrong') assert.equal(s.coach.tier, 2);
+    if (screen.action === 'retry') {
+      assert.equal(b.model.phase, 'edit'); assert.equal(s.won, false);
+      assert.ok(s.sayings.some(v => v.line === '换你来做'));
+    }
+    if (screen.action === 'clear') assert.equal(s.won, true);
+    s.advance(screen.hold); s.events.emit('shutdown');
+  }
+  assert.equal(saved.size, 0);
 });
 
 test('全部新文案有分类长度断言和字体清单；交互区尺寸和间距符合触控基线', () => {
@@ -219,7 +191,7 @@ test('两档结算只看提示：自行改对仍两星，主动/连错/闲置/�
     assert.equal(I.store.starsOf('bench'), stars, kind);
     assert.equal(s.resultCard.slots.length, 2);
     assert.equal(s.resultCard.slots.filter(o => o._earned).length, stars);
-    assert.ok(texts(s).some(o => o.text === '材料·工具·作品 · ' + (stars === 2 ? '没用提示' : '通关')));
+    assert.ok(texts(s).some(o => o.text === '材料·工具·作品 · ' + (kind === 'demo' ? '用过演示' : stars === 2 ? '通关' : '用过提示')));
   }
 });
 

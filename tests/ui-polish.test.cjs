@@ -103,14 +103,14 @@ test('任务牌和气泡不含文件后缀；物品小标签保留；新文案�
   const tag = I.ui.tag(s, 0, 0, '小猫.png', 'file');
   assert.equal(tag.list.find(o => o.type === 'text').text, '小猫.png');
   const subset = new Set(fs.readFileSync(path.join(root, 'assets/ui-v1/fonts/subset-chars.txt'), 'utf8'));
-  const added = Array.from('把小猫的照片找出来›').filter(c => !subset.has(c));
+  const added = Array.from(fs.readFileSync(path.join(root, 'docs/v4-copy.txt'), 'utf8').replace(/\n/g, '')).filter(c => !subset.has(c));
   assert.deepEqual(added, []);
 });
 
 test('③ 显示真实三槽、材料与指令，不自动通关', () => {
   const { I, scene } = runtime(); const s = scene();
   I.IMPL.bench.create(s, I.LEVELS[2]);
-  assert.ok(texts(s).some(o => o.text === I.BENCH_COPY.step));
+  assert.ok(texts(s).some(o => o.text === I.BENCH_COPY.materialStep));
   assert.equal(s.bench.cards.length, 4);
   assert.equal(Object.keys(s.bench.slots).length, 3);
   assert.equal(s.won, undefined);
@@ -130,24 +130,21 @@ test('巡检双参数门控；仅 debug 或仅 qa 均不启动；存档不读写
   assert.deepEqual([...saved], before);
 });
 
-test('巡检覆盖地图、初始、做偏、演示、结算；退出清定时器', () => {
+test('巡检每个状态稳定后发布标题，离场撤销定时器', () => {
   const { I, scene, context } = runtime();
   const seen = [];
-  I.qa.screens.forEach((screen, i) => {
-    const s = scene(screen);
-    s.showCard = stars => { assert.equal(stars, 2); s.result = true; };
+  for (const screen of I.qa.screens) {
+    const s = scene(screen); s.refreshCard = () => {};
     s.scene = { start(name, data) { s.next = { name, data }; } };
     I.qa.ready(s);
+    assert.equal(context.document.title, 'qa:pending');
+    assert.equal(s.input.enabled, false); assert.equal(s.coach.armed, false);
+    const settle = s.timers[0]; assert.equal(settle.delay, screen.settle || 0); settle.fn();
     seen.push(context.document.title);
     assert.equal(context.document.title, 'qa:' + screen.name);
-    assert.equal(s.input.enabled, false);
-    assert.equal(s.coach.armed, false);
-    assert.equal(s.timers[0].delay, screen.hold);
-    if (screen.result) assert.ok(s.result);
-    s.timers[0].fn();
-    const next = I.qa.screens[(i + 1) % I.qa.screens.length];
-    assert.equal(s.next.name, next.scene); assert.equal(s.next.data.qaScreen, next);
-    s.events.emit('shutdown'); assert.equal(s.timers[0].removed, true);
-  });
-  assert.deepEqual(seen, ['qa:map', 'qa:bench-start', 'qa:bench-vague', 'qa:bench-demo', 'qa:bench-result']);
+    const hold = s.timers[1]; assert.equal(hold.delay, screen.hold); hold.fn();
+    s.events.emit('shutdown'); assert.ok(s.timers.every(t => t.removed));
+  }
+  assert.deepEqual(seen, ['qa:map', 'qa:map-intro', 'qa:map-card', 'qa:bench-start',
+    'qa:bench-idle', 'qa:bench-wrong', 'qa:bench-vague', 'qa:bench-demo', 'qa:bench-retry', 'qa:bench-result']);
 });

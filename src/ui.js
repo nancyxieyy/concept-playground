@@ -370,7 +370,8 @@
       var root = scene.add.container(700, 410).setDepth(1100);
       var scrim = scene.add.rectangle(-60, -10, 1800, 1200, 0x1E2A44, 0.45);
       var panel = slice(scene, 'ui-panel-9slice', 0, 20, 600, 500, 48);
-      var rating = stars >= 2 ? Island.COPY.noHint : Island.COPY.passed;
+      var rating = scene.coach && scene.coach.demos ? Island.COPY.usedDemo :
+        scene.coach && scene.coach.hints ? Island.COPY.usedHint : Island.COPY.passed;
       var tag = Island.ui.nametag(scene, 0, -230, cfg.name + ' · ' + rating, 'mint');
       var slots = [];
       var count = cfg.maxStars || 2;
