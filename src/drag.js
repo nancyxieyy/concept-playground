@@ -3,6 +3,7 @@
   'use strict';
   var Island = window.Island;
   var live = [];
+  var owner = null;
 
   function nearest(list, x, y) {
     var best = null;
@@ -93,7 +94,7 @@
       }
 
       obj.on('pointerover', function () {
-        if (Island.state !== 'PLAY' || st.dragging) return;
+        if (Island.state !== 'PLAY' || st.dragging || (opt.enabled && !opt.enabled())) return;
         Island.sfx.hover(opt.key || 'drag');
         if (!Island.MOTION.calm) obj.y = obj._homeY - 4;
         obj.setScale(obj._bsx * (Island.MOTION.calm ? 1.03 : 1.06), obj._bsy * (Island.MOTION.calm ? 1.03 : 1.06));
@@ -104,7 +105,7 @@
         obj.setScale(obj._bsx, obj._bsy);
       });
       obj.on('pointerdown', function (p) {
-        if (Island.state !== 'PLAY' || st.down || Island.drag.busy || (opt.enabled && !opt.enabled())) return;
+        if (Island.state !== 'PLAY' || st.down || (owner && owner !== st) || Island.drag.busy || (opt.enabled && !opt.enabled())) return;
         if (Island.DEBUG) Island._inAt = performance.now();
         Island.sfx.play('press');
         obj.setScale(obj._bsx * 0.92, obj._bsy * 0.92);
@@ -115,6 +116,8 @@
             console.log('pointerdown → 视觉 ' + (performance.now() - t0).toFixed(1) + 'ms');
           });
         }
+        owner = st;
+        Island.drag.busy = true;
         st.down = true;
         st.pointerId = p.id;
         st.dragging = false;
@@ -148,7 +151,7 @@
         }
         if (!st.dragging) return;
         st.tx = p.worldX;
-        st.ty = p.worldY - 20;
+        st.ty = p.worldY - (p.wasTouch || (p.event && p.event.pointerType && p.event.pointerType !== 'mouse') ? 40 : 20);
       };
       st.onUp = function (p) {
         if (!st.down || p.id !== st.pointerId) return;
@@ -158,6 +161,8 @@
         if (obj.input) obj.input.cursor = 'pointer';
         breathe(false);
         if (!st.dragging) {
+          owner = null;
+          Island.drag.busy = false;
           obj.setScale(obj._bsx, obj._bsy);
           obj.y = st.oy;
           Island.sfx.play('click');
@@ -168,17 +173,25 @@
         st.dragging = false;
         Island.drag.just = true;
         Island.drag.busy = true;
-        scene.time.delayedCall(40, function () {
-          Island.drag.just = false;
-          Island.drag.busy = false;
-        });
+        st.settling = true;
+        function release() {
+          if (st._gone) return;
+          st.releaseTimer = scene.time.delayedCall(40, function () {
+            st.settling = false;
+            if (owner === st) owner = null;
+            Island.drag.just = false;
+            Island.drag.busy = false;
+          });
+        }
         obj.setDepth(obj._depth0 || 20);
-        var hitTarget = nearest(targets(), obj.x, obj.y);
+        var hitTarget = nearest(targets(), p.worldX, p.worldY);
         obj.rotation = 0;
         if (hitTarget) {
           Island.sfx.play('drop');
           var land = function () {
+            if (st._gone) return;
             if (opt.onDrop) opt.onDrop(hitTarget, obj);
+            release();
           };
           if (Island.MOTION.calm) {
             obj.x = hitTarget.x;
@@ -191,6 +204,7 @@
             dur: 220,
             ease: 'Back.easeOut',
             onComplete: function () {
+              if (st._gone) return;
               obj.setScale(obj._bsx * 1.06, obj._bsy * 0.85);
               Island.fx.tween(scene, obj, { scaleX: obj._bsx, scaleY: obj._bsy }, { dur: 120, ease: 'Back.easeOut' });
               Island.fx.dust(scene, hitTarget.x, hitTarget.y + 20);
@@ -208,12 +222,15 @@
           var home = { x: st.ox, y: st.oy };
           var kind = opt.onReject ? opt.onReject(obj) : null;
           if (kind === 'demo') {
+            release();
             obj.setScale(obj._bsx, obj._bsy);
             return;
           }
           Island.fx.shakeBack(scene, obj, home, function () {
+            if (st._gone) return;
             obj.setScale(obj._bsx, obj._bsy);
             obj.rotation = 0;
+            release();
           });
         }
       };
@@ -222,6 +239,7 @@
       st.cancel = function (p) {
         if (!st.down || (p && p.id !== st.pointerId)) return;
         var dragging = st.dragging;
+        if (owner === st) owner = null;
         st.down = false;
         st.dragging = false;
         st.pointerId = null;
@@ -231,11 +249,9 @@
         obj.setPosition(st.ox, st.oy);
         obj.setScale(obj._bsx, obj._bsy);
         obj.rotation = 0;
-        if (dragging) {
-          obj.setDepth(obj._depth0 || 20);
-          Island.drag.busy = false;
-          Island.drag.just = false;
-        }
+        if (dragging) obj.setDepth(obj._depth0 || 20);
+        Island.drag.busy = false;
+        Island.drag.just = false;
       };
       function onBlur() { st.cancel(); }
       scene.input.on('pointermove', st.onMove);
@@ -251,7 +267,9 @@
           scene.input.off('pointerupoutside', st.cancel);
         }
         window.removeEventListener('blur', onBlur);
-        if (st.dragging) Island.drag.busy = false;
+        if (st.releaseTimer) st.releaseTimer.remove();
+        if (owner === st) owner = null;
+        if (st.down || st.dragging || st.settling) { Island.drag.busy = false; Island.drag.just = false; }
         var i = live.indexOf(st);
         if (i >= 0) live.splice(i, 1);
       }
@@ -292,10 +310,6 @@
         }
       };
       live.push(st);
-      scene.events.once('shutdown', function () {
-        var i = live.indexOf(st);
-        if (i >= 0) live.splice(i, 1);
-      });
       return st;
     },
 

@@ -125,7 +125,7 @@ function scenes(calm) {
   return { ...r, make };
 }
 
-test('地图与③正常/减少动效往返；返回与 Esc 可用；占位禁止误通关', () => {
+test('地图与③正常/减少动效往返；返回与 Esc 可用；未操作不记通关', () => {
   for (const calm of [false, true]) {
     const { I, make } = scenes(calm);
     const map = make(I.MapScene);
@@ -140,8 +140,8 @@ test('地图与③正常/减少动效往返；返回与 Esc 可用；占位禁�
     assert.equal(I.state, 'PLAY'); assert.equal(level.input.enabled, true);
     assert.equal(level.background, 'bg-bench');
     assert.ok(texts(level).some(o => o.text === I.COPY.task));
-    assert.equal(level.hintBtn.visible, false);
-    level.win(work()); assert.equal(level.won, false);
+    assert.equal(level.hintBtn.visible, true);
+    assert.equal(level.won, false);
     assert.equal(I.store.isCleared('bench'), false); assert.equal(I.store.snapshot().works.length, 0);
     if (calm) I.onEscape(); else { level.home.emit('pointerdown'); level.home.emit('pointerup', { worldX: 56, worldY: 52 }); }
     assert.equal(level.next.name, 'Map'); assert.equal(level.next.data.justCleared, null);
@@ -166,7 +166,7 @@ test('转场兜底恢复可操作状态；非法关卡直达退回地图', () =>
   }
 });
 
-test('未来玩法完成先落盘再演出；结算挑战挂点隐藏', () => {
+test('玩法完成先落盘再演出；结算挑战挂点隐藏', () => {
   const { I, make, context } = scenes(true);
   const level = make(I.LevelScene, { id: 'bench' }); level.flush();
   level.cfg.placeholder = false;

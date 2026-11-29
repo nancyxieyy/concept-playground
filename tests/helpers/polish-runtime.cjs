@@ -15,7 +15,7 @@ function textureSize(key) {
 function runtime(search = '?debug=1&qa=tour') {
   const saved = new Map();
   const context = vm.createContext({
-    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} },
     location: new URL('file:///game/index.html' + search), URL, URLSearchParams, console,
     document: { title: '电脑小岛' },
     localStorage: { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) },
@@ -26,7 +26,8 @@ function runtime(search = '?debug=1&qa=tour') {
   load('config.js'); load('levels/levels.js'); load('store.js'); load('ui.js');
   const I = context.window.Island;
   I.sfx = { play() {}, hover() {} };
-  I.fx = { tween(scene, o, props, opt = {}) { Object.assign(o, props); if (opt.onComplete) opt.onComplete(); }, pop() {}, ring() {}, sparks() {}, stars() {} };
+  I.fx = { tween(scene, o, props, opt = {}) { Object.assign(o, props); if (opt.onComplete) opt.onComplete(); }, pop() {}, ring() {}, sparks() {}, stars() {}, halo() {}, blink() {}, dust() {},
+    shakeBack(scene, obj, home, done) { obj.setPosition(home.x, home.y); if (done) done(); } };
   I.drag = { make(scene, o, opt) { o.dragOptions = opt; }, park(o, x, y) { o.setPosition(x, y); } };
   I.state = 'PLAY';
   for (const f of ['l3_bench']) load('levels/' + f + '.js');
@@ -51,6 +52,7 @@ function runtime(search = '?debug=1&qa=tour') {
         this.width = Array.from(String(text)).reduce((n, c) => n + font * (c.charCodeAt(0) > 255 ? 1 : 0.6), 0);
         this.height = font * 1.2; return this;
       }
+      setCrop(...args) { this.crop = args; return this; }
       setColor(color) { this.style.color = color; return this; }
       add(objects) { for (const o of Array.isArray(objects) ? objects : [objects]) { if (o.parentContainer) o.parentContainer.list = o.parentContainer.list.filter(v => v !== o); this.list.push(o); o.parentContainer = this; } return this; }
       addAt(o, index) { this.add(o); this.list.pop(); this.list.splice(index, 0, o); return this; }

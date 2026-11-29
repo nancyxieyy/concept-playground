@@ -33,7 +33,7 @@
         return 1;
       };
       c.useHint = function () {
-        if (Island.state !== 'PLAY') return;
+        if (Island.state !== 'PLAY' || scene.locked) return;
         c.hints += 1;
         c.touch();
         Island.sfx.play('hint');
@@ -72,7 +72,7 @@
         return 'wrong';
       };
       c.update = function (now) {
-        if (!c.armed || Island.state !== 'PLAY') return;
+        if (!c.armed || Island.state !== 'PLAY' || scene.locked) return;
         if (!c.goal) return;
         if (now - c.lastAct < c.idleMs) return;
         c.lastAct = now;

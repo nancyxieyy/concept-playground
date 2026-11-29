@@ -191,7 +191,7 @@
       if (!Island.store.clearLevel(this.cfg.id, stars, this.coach.misses, this.coach.hints, work)) return;
       this.won = true;
       Island.state = 'MODAL';
-      this.input.enabled = true;
+      this.input.enabled = !Island.QA_TOUR;
       Island.sfx.play('win');
       Island.fx.confetti(this, 640, 240);
       if (this.lucky) {
