@@ -136,7 +136,7 @@ test('实际启动配置使用 FIT，DPR=2 画布为 2560×1600', () => {
   assert.equal(config.scale.autoCenter, 'center');
 });
 
-test('四个圆台逐一对位，标签间距及底色不随解锁状态改变', () => {
+test('工坊四个圆台逐一对位，标签间距固定且颜色区分状态', () => {
   const { Island } = load();
   function object(x, y) {
     const o = new EventEmitter();
@@ -148,8 +148,8 @@ test('四个圆台逐一对位，标签间距及底色不随解锁状态改变',
     return o;
   }
   Island.hit.rect = () => ({});
-  Island.ui.nametag = (scene, x, y) => object(x, y);
-  const centers = [[262, 496], [500, 502], [754, 431], [995, 397]];
+  Island.ui.nametag = Island.ui.tag = (scene, x, y) => object(x, y);
+  const centers = [[237, 628], [517, 600], [805, 553], [1058, 397]];
   for (const state of ['locked', 'playable', 'cleared']) {
     Island.store = { isUnlocked: () => state !== 'locked', isCleared: () => state === 'cleared', starsOf: () => 3 };
     const scene = {
@@ -162,7 +162,7 @@ test('四个圆台逐一对位，标签间距及底色不随解锁状态改变',
       close(node.tag.x, node.x);
       const gap = node.tag.y - 23 - (node.y + node.face.y + node.face.displayHeight / 2);
       assert.ok(gap >= 8 && gap <= 12, `第 ${i + 1} 个标签间距为 ${gap}`);
-      assert.equal(node.tag.kind, 'peach');
+      assert.equal(node.tag.kind, state === 'cleared' ? 'mint' : state === 'playable' ? 'peach' : 'dim');
     });
   }
 });
@@ -189,7 +189,7 @@ test('HUD 按钮重定位后，悬停、按下和移出恢复新位置', () => {
   button.emit('pointerout'); close(button.y, 80);
 });
 
-test('四关原有文案检查通过，离线入口引用全部存在', () => {
+test('新关卡表文案检查通过，离线入口引用全部存在', () => {
   const { errors } = load();
   assert.deepEqual(errors, []);
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
