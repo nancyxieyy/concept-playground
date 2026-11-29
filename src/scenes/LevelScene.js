@@ -27,6 +27,7 @@
       Island.clearWatch();
       this.impl = null;
       this._continue = null;
+      this.resultCard = null;
       if (!cfg || !Island.store.isUnlocked(Island.levelIndex(cfg.id)) || !Island.IMPL[cfg.id]) {
         this.scene.start('Map', {});
         return;
@@ -188,7 +189,9 @@
     win(work) {
       if (this.won || this.cfg.placeholder) return;
       var stars = this.coach.stars();
+      var before = Island.store.totalStars();
       if (!Island.store.clearLevel(this.cfg.id, stars, this.coach.misses, this.coach.hints, work)) return;
+      this.earnedStars = Island.store.totalStars() - before;
       this.won = true;
       Island.state = 'MODAL';
       this.input.enabled = !Island.QA_TOUR;
@@ -215,18 +218,19 @@
       this.beads.setVisible(false);
       this.counter.setVisible(!Island.QA_TOUR);
       var total = Island.store.totalStars();
-      var shown = Math.max(0, total - stars);
+      var gained = this.earnedStars;
+      var shown = Math.max(0, total - gained);
       this.counter.setCount(shown);
-      var card = Island.ui.concept(this, this.cfg, stars, function () { self.leave(true); }, function () {
+      var card = this.resultCard = Island.ui.concept(this, this.cfg, stars, function () { self.leave(true); }, function () {
         self.scene.restart({ id: self.cfg.id });
-      });
+      }, gained);
       this._continue = function () { self.leave(true); };
       if (Island.MOTION.calm || !card.slots) {
         this.counter.setCount(total);
         return;
       }
       card.slots.forEach(function (star, i) {
-        if (!star._earned) return;
+        if (!star._earned || i < stars - gained) return;
         self.time.delayedCall(860 + i * 300, function () {
           if (!alive(self) || !star.scene) return;
           var tx = self.counter.x - card.root.x;

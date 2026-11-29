@@ -15,7 +15,7 @@ function runtime(href = 'tauri://localhost/', saved = new Map()) {
   location.reload = () => { location.reloads = (location.reloads || 0) + 1; };
   const context = vm.createContext({
     URL, URLSearchParams, location, console, setTimeout, clearTimeout,
-    performance: { now: () => 1000 }, document: {},
+    performance: { now: () => 1000 }, document: { getElementById: () => ({}) },
     history: { replaceState: (_, title, value) => { location.href = new URL(value, location.href).href; } },
     localStorage: {
       getItem: key => saved.get(key) || null,
@@ -23,6 +23,7 @@ function runtime(href = 'tauri://localhost/', saved = new Map()) {
       removeItem: key => saved.delete(key)
     },
     window: {
+      innerWidth: 1280, innerHeight: 800,
       matchMedia: () => ({ matches: false }),
       addEventListener: (name, fn) => events.on(name, fn),
       removeEventListener: (name, fn) => events.off(name, fn)
@@ -38,6 +39,9 @@ function runtime(href = 'tauri://localhost/', saved = new Map()) {
   Island.LEVELS = ['one', 'two', 'three', 'four'].map((id, i, ids) => ({ id, available: true, requires: i ? [ids[i - 1]] : [] }));
   load('store.js');
   Island.sfx = { setMuted() {}, unlock() {}, play() {}, hover() {} };
+  Island.drag = { live: [] };
+  load('orientation.js');
+  context.Phaser.Game = class { constructor() { this.events = new EventEmitter(); this.pause = () => {}; this.resume = () => {}; } };
   return { context, Island, load, events, location, saved };
 }
 
@@ -104,7 +108,7 @@ test('等待三种本地字体后只启动一次；字体失败也能进入游�
     const r = runtime();
     let starts = 0;
     const requests = [];
-    r.context.Phaser.Game = class { constructor() { starts++; } };
+    r.context.Phaser.Game = class { constructor() { starts++; this.events = new EventEmitter(); this.pause = () => {}; this.resume = () => {}; } };
     r.context.document.fonts = { load: (font, sample) => {
       requests.push([font, sample]);
       return reject ? Promise.reject(new Error('font')) : Promise.resolve([]);
@@ -199,4 +203,32 @@ test('同步可从任意目录运行，清理旧产物，所有入口资源与�
     assert.equal(fs.existsSync(path.join(www, excluded)), false, excluded);
   }
   assert.ok(fs.existsSync(path.join(www, 'assets/ui-v1/fonts/OFL-ZCOOLKuaiLe.txt')));
+});
+
+test('竖屏只显示横屏提示，暂停游戏、取消拖动与键盘操作，横回后恢复', () => {
+  const r = runtime();
+  const hint = {};
+  r.context.document.getElementById = id => { assert.equal(id, 'rotate-hint'); return hint; };
+  let cancelled = 0, paused = 0, resumed = 0, confirmed = 0;
+  r.Island.drag = { live: [{ cancel() { cancelled++; } }] };
+  r.context.Phaser.Game = class {
+    constructor() { this.events = new EventEmitter(); }
+    pause() { paused++; }
+    resume() { resumed++; }
+  };
+  r.context.window.innerWidth = 800; r.context.window.innerHeight = 1200;
+  r.load('main.js');
+  assert.equal(hint.textContent, '请横过来'); assert.equal(paused, 1); assert.equal(cancelled, 1);
+  r.Island.state = 'PLAY'; r.Island.onConfirm = () => { confirmed++; };
+  key(r.events, { key: 'Enter' }); key(r.events, { key: 'R', shiftKey: true });
+  assert.equal(confirmed, 0); assert.equal(r.location.reloads, undefined);
+  r.context.window.innerWidth = 1280; r.context.window.innerHeight = 800;
+  r.events.emit('resize');
+  assert.equal(r.Island.portrait, false); assert.equal(resumed, 1);
+  key(r.events, { key: 'Enter' }); assert.equal(confirmed, 1);
+  r.events.emit('resize'); assert.equal(resumed, 1);
+  r.Island.game.events.emit('destroy'); assert.equal(r.events.listenerCount('resize'), 0);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.match(html, /@media \(orientation: portrait\)\s*\{\s*#game \{ visibility: hidden; \}\s*#rotate-hint \{ display: flex; \}/);
+  assert.match(html, /#game \{[^}]*touch-action: none/);
 });

@@ -5,7 +5,7 @@
   if (!Island.QA_TOUR) return;
   var screens = [
     { name: 'map', scene: 'Map', hold: 2500 },
-    { name: 'bench-initial', scene: 'Level', id: 'bench', hold: 2500 },
+    { name: 'bench-start', scene: 'Level', id: 'bench', hold: 2500 },
     { name: 'bench-vague', scene: 'Level', id: 'bench', action: 'vague', hold: 5000 },
     { name: 'bench-demo', scene: 'Level', id: 'bench', action: 'demo', hold: 7000 },
     { name: 'bench-result', scene: 'Level', id: 'bench', action: 'clear', hold: 5000 }

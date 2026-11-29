@@ -15,7 +15,7 @@ function textureSize(key) {
 function runtime(search = '?debug=1&qa=tour') {
   const saved = new Map();
   const context = vm.createContext({
-    window: { matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} },
+    window: { innerWidth: 1280, innerHeight: 800, matchMedia: () => ({ matches: false }), addEventListener() {}, removeEventListener() {} },
     location: new URL('file:///game/index.html' + search), URL, URLSearchParams, console,
     document: { title: '电脑小岛' },
     localStorage: { getItem: k => saved.get(k), setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k) },
@@ -23,7 +23,7 @@ function runtime(search = '?debug=1&qa=tour') {
     Phaser: { Scene: class {}, Geom: { Rectangle: class { static Contains() {} }, Circle: class { static Contains() {} } }, Math: { Clamp: (v, a, b) => Math.max(a, Math.min(b, v)) } }
   });
   const load = f => vm.runInContext(fs.readFileSync(path.join(root, 'src', f), 'utf8'), context);
-  load('config.js'); load('levels/levels.js'); load('store.js'); load('ui.js');
+  load('config.js'); load('layout.js'); load('levels/levels.js'); load('store.js'); load('ui.js');
   const I = context.window.Island;
   I.sfx = { play() {}, hover() {} };
   I.fx = { tween(scene, o, props, opt = {}) { Object.assign(o, props); if (opt.onComplete) opt.onComplete(); }, pop() {}, ring() {}, sparks() {}, stars() {}, halo() {}, blink() {}, dust() {},
@@ -33,7 +33,7 @@ function runtime(search = '?debug=1&qa=tour') {
   for (const f of ['l3_bench']) load('levels/' + f + '.js');
   load('qa.js');
   function scene(qaScreen) {
-    const s = { all: [], timers: [], events: new EventEmitter(), qaScreen, input: { enabled: true }, sys: { isActive: () => true }, textures: { exists: () => true } };
+    const s = { all: [], timers: [], events: new EventEmitter().setMaxListeners(24), qaScreen, input: { enabled: true }, sys: { isActive: () => true }, textures: { exists: () => true } };
     class Obj extends EventEmitter {
       constructor(type, x = 0, y = 0) {
         super(); Object.assign(this, { scene: s, type, x, y, width: 0, height: 0, visible: true, alpha: 1, rotation: 0, angle: 0, scaleX: 1, scaleY: 1, originX: 0.5, originY: 0.5, list: [], commands: [] }); s.all.push(this);
@@ -78,6 +78,8 @@ function runtime(search = '?debug=1&qa=tour') {
     s.time = { now: 1, delayedCall(delay, fn) { const t = { delay, fn, removed: false, remove() { this.removed = true; } }; s.timers.push(t); return t; } };
     s.flush = (limit = 1000) => { let steps = 0; while (s.timers.some(t => !t.removed && t.delay <= limit)) { if (++steps > 100) throw Error('timer loop'); const t = s.timers.find(t => !t.removed && t.delay <= limit); t.removed = true; t.fn(); } };
     s.tweens = { add(spec) { if (spec.onComplete) spec.onComplete(); }, killTweensOf() {} };
+    s.scale = new EventEmitter();
+    s.game = { events: new EventEmitter(), canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 }), parentElement: { getBoundingClientRect: () => ({ left: 0, top: 0, right: 1280, bottom: 800 }) } } };
     s.hud = s.add.container(0, 0); s.flash = s.add.rectangle(0, 0, 1, 1);
     s.lucky = { setLook() {}, nod() {}, say() {}, confused() {}, root: s.add.container(0, 0) };
     s.coach = { touch() {}, streak: 0 };

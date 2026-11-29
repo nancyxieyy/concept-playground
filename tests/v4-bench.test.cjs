@@ -111,7 +111,7 @@ test('重玩更新同一件作品，保留首次创建时间', () => {
   s.fill(1, 'clear'); b.run(); s.advance(3000); load('store.js');
   const works = I.store.snapshot().works;
   assert.equal(works.length, 1); assert.equal(works[0].createdAt, createdAt);
-  assert.equal(I.store.starsOf('bench'), 3);
+  assert.equal(I.store.starsOf('bench'), 2);
 });
 
 test('放错槽弹回、奶黄提示，连续三次自动演示；不完整配置不能运行', () => {
@@ -201,4 +201,47 @@ test('全部新文案有分类长度断言和字体清单；交互区尺寸和�
   }
   for (let i = 1; i < b.cards.length; i++) assert.ok(b.cards[i].x - b.cards[i - 1].x - 144 >= 12);
   assert.ok(texts(s).every(o => !/输入输出|变量|函数|Agent|Harness|API|Key|Windows/.test(o.text)));
+});
+
+test('两档结算只看提示：自行改对仍两星，主动/连错/闲置/演示提示后一星', () => {
+  for (const kind of ['none', 'self-correct', 'manual', 'automatic', 'idle', 'demo']) {
+    const { I, s, b } = bench('?calm=1');
+    if (kind === 'manual') s.coach.useHint();
+    if (kind === 'idle') { s.coach.arm(); s.advance(20001); s.coach.update(s.time.now); }
+    if (['self-correct', 'automatic', 'demo'].includes(kind)) {
+      s.fill();
+      const times = { 'self-correct': 1, automatic: 2, demo: 3 }[kind];
+      for (let i = 0; i < times; i++) { b.run(); s.advance(2400); }
+      if (kind === 'demo') s.advance(5000);
+    }
+    s.fill(1, 'clear'); s.tap(b.runButton); s.advance(3000);
+    const stars = ['none', 'self-correct'].includes(kind) ? 2 : 1;
+    assert.equal(I.store.starsOf('bench'), stars, kind);
+    assert.equal(s.resultCard.slots.length, 2);
+    assert.equal(s.resultCard.slots.filter(o => o._earned).length, stars);
+    assert.ok(texts(s).some(o => o.text === '材料·工具·作品 · ' + (stars === 2 ? '没用提示' : '通关')));
+  }
+});
+
+test('拖放期间不插入提示或改提示计数；PointerEvent 触控/笔与鼠标高度正确', () => {
+  for (const [type, lift] of [['mouse', 20], ['touch', 40], ['pen', 40]]) {
+    const { I, s, b } = bench('?calm=1');
+    const card = b.cards[0];
+    const p = { ...pointer(card.x, card.y), event: { pointerType: type } };
+    s.coach.arm(); card.emit('pointerdown', p);
+    s.input.emit('pointermove', { ...p, worldY: 435, worldX: 400 }); I.drag.update();
+    assert.equal(card.y, 435 - lift);
+    s.advance(21000); s.coach.update(s.time.now); s.coach.useHint();
+    assert.equal(s.coach.hints, 0); assert.equal(s.sayings.length, 0);
+    s.input.emit('pointerup', { ...p, worldY: 435, worldX: 400 }); s.advance(100);
+    s.coach.useHint(); assert.equal(s.coach.hints, 1);
+  }
+});
+
+test('竖屏或回到应用后的等待不算闲置提示，重新计时且退出清理监听', () => {
+  const { s } = bench();
+  s.coach.arm(); s.advance(60000); s.game.events.emit('resume'); s.coach.update(s.time.now);
+  assert.equal(s.coach.hints, 0);
+  s.advance(20001); s.coach.update(s.time.now); assert.equal(s.coach.hints, 1);
+  s.events.emit('shutdown'); assert.equal(s.game.events.listenerCount('resume'), 0);
 });

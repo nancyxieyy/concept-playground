@@ -72,8 +72,9 @@
         mark._bsx = mark.scaleX;
         mark._bsy = mark.scaleY;
         var stars = [];
-        for (var s = 0; s < 3; s++) {
-          var star = self.add.image((s - 1) * 22, -62, 'prop-star-lit').setDisplaySize(s === 1 ? 28 : 22, s === 1 ? 28 : 22);
+        var starCount = level.maxStars || 2;
+        for (var s = 0; s < starCount; s++) {
+          var star = self.add.image((s - (starCount - 1) / 2) * 28, -62, 'prop-star-lit').setDisplaySize(24, 24);
           stars.push(star);
         }
         c.add([halo, face, num, mark].concat(stars));
@@ -142,7 +143,7 @@
       node.stars.forEach(function (star, i) {
         star.setVisible(!!cleared);
         star.setTexture(i < stars ? 'prop-star-lit' : 'prop-star-dim');
-        var h = i === 1 ? 28 : 22;
+        var h = 24;
         star.setDisplaySize(h, h);
         star._bsx = star.scaleX;
         star._bsy = star.scaleY;

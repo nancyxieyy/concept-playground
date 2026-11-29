@@ -38,7 +38,7 @@
     (Island.LEVELS || []).forEach(function (cfg) {
       var v = levels[cfg.id];
       if (!record(v) || v.cleared !== true) return;
-      out.progress.levels[cfg.id] = { cleared: true, stars: Math.max(1, count(v.stars, 3)), miss: count(v.miss, 999999), hint: count(v.hint, 999999) };
+      out.progress.levels[cfg.id] = { cleared: true, stars: Math.max(1, count(v.stars, cfg.maxStars || 3)), miss: count(v.miss, 999999), hint: count(v.hint, 999999) };
     });
     var seen = new Set();
     if (Array.isArray(d.works)) d.works.forEach(function (v) {
@@ -98,7 +98,7 @@
       var clean = completedWork == null ? null : work(completedWork);
       if (completedWork != null && !clean) return false;
       var prev = data.progress.levels[id] || {};
-      data.progress.levels[id] = { cleared: true, stars: Math.max(prev.stars || 0, count(stars, 3), 1), miss: count(miss, 999999), hint: count(hint, 999999) };
+      data.progress.levels[id] = { cleared: true, stars: Math.max(prev.stars || 0, count(stars, Island.LEVELS[index].maxStars || 3), 1), miss: count(miss, 999999), hint: count(hint, 999999) };
       if (clean) {
         var i = data.works.findIndex(function (w) { return w.id === clean.id; });
         if (i < 0) data.works.push(clean); else data.works[i] = clean;

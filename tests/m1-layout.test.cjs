@@ -124,9 +124,10 @@ test('实际启动配置使用 FIT，DPR=2 画布为 2560×1600', () => {
   let config;
   context.Phaser.AUTO = 'auto';
   context.Phaser.Scale = { FIT: 'fit', CENTER_BOTH: 'center' };
-  context.Phaser.Game = class { constructor(c) { config = c; } };
+  context.Phaser.Game = class { constructor(c) { config = c; this.events = new EventEmitter(); this.pause = () => {}; this.resume = () => {}; } };
   context.window.addEventListener = () => {};
-  context.document = {};
+  context.document = { getElementById: () => ({}) };
+  vm.runInContext(fs.readFileSync(path.join(root, 'src/orientation.js'), 'utf8'), context);
   Island.sfx = { setMuted() {} };
   Island.store = { muted: () => true };
   vm.runInContext(fs.readFileSync(path.join(root, 'src/main.js'), 'utf8'), context);

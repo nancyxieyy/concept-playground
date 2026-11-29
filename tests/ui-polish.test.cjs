@@ -135,7 +135,7 @@ test('巡检覆盖地图、初始、做偏、演示、结算；退出清定时�
   const seen = [];
   I.qa.screens.forEach((screen, i) => {
     const s = scene(screen);
-    s.showCard = stars => { assert.equal(stars, 3); s.result = true; };
+    s.showCard = stars => { assert.equal(stars, 2); s.result = true; };
     s.scene = { start(name, data) { s.next = { name, data }; } };
     I.qa.ready(s);
     seen.push(context.document.title);
@@ -149,5 +149,5 @@ test('巡检覆盖地图、初始、做偏、演示、结算；退出清定时�
     assert.equal(s.next.name, next.scene); assert.equal(s.next.data.qaScreen, next);
     s.events.emit('shutdown'); assert.equal(s.timers[0].removed, true);
   });
-  assert.deepEqual(seen, ['qa:map', 'qa:bench-initial', 'qa:bench-vague', 'qa:bench-demo', 'qa:bench-result']);
+  assert.deepEqual(seen, ['qa:map', 'qa:bench-start', 'qa:bench-vague', 'qa:bench-demo', 'qa:bench-result']);
 });

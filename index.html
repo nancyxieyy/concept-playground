@@ -10,18 +10,29 @@
   @font-face { font-family: NotoSC; font-weight: 400; src: url("assets/ui-v1/fonts/NotoSansCJKsc-Regular-subset.woff2"); font-display: block; }
   @font-face { font-family: NotoSC; font-weight: 700; src: url("assets/ui-v1/fonts/NotoSansCJKsc-Bold-subset.woff2"); font-display: block; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #8FD0EA; }
-  #game { position: fixed; inset: 0; overflow: hidden; }
+  #game { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
   #game::before {
     content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
     background: var(--scene-background) center / cover no-repeat;
     filter: blur(20px) brightness(0.9) saturate(0.85); transform: scale(1.1);
   }
   canvas { display: block; position: relative; z-index: 1; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #rotate-hint {
+    display: none; position: fixed; inset: 0; z-index: 10;
+    align-items: center; justify-content: center;
+    background: #FFF8EE; color: #4A3222; font: 32px ZK, sans-serif;
+    touch-action: none; user-select: none;
+  }
+  @media (orientation: portrait) {
+    #game { visibility: hidden; }
+    #rotate-hint { display: flex; }
+  }
 </style>
 </head>
 <body>
 <div id="game"></div>
-<noscript>请打开 JavaScript 后再玩。</noscript>
+<div id="rotate-hint" role="status">请横过来</div>
+<noscript>请开启脚本后再玩</noscript>
 <script src="vendor/phaser.min.js"></script>
 <script src="src/config.js"></script>
 <script src="src/layout.js"></script>
@@ -39,6 +50,7 @@
 <script src="src/scenes/MapScene.js"></script>
 <script src="src/scenes/LevelScene.js"></script>
 <script src="src/qa.js"></script>
+<script src="src/orientation.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

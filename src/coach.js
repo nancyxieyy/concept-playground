@@ -1,4 +1,4 @@
-/* 连错、提示、演示和发呆提醒。星星按失误次数计算。 */
+/* 连错、提示、演示和发呆提醒。P0 只区分通关与没用提示。 */
 (function () {
   'use strict';
   var Island = window.Island;
@@ -22,18 +22,19 @@
         idleN: 0
       };
       c.touch = function () { c.lastAct = scene.time.now; };
+      // 竖屏或切回应用后重新计闲置时间，不把离开的时间算成求助。
+      var resume = function () { c.resetIdle = true; };
+      scene.game.events.on('resume', resume);
+      scene.events.once('shutdown', function () { scene.game.events.off('resume', resume); });
       c.arm = function () {
         c.armed = true;
         c.touch();
       };
       c.stars = function () {
-        var m = c.misses + c.hints;
-        if (m <= 0) return 3;
-        if (m <= 2) return 2;
-        return 1;
+        return c.hints === 0 ? 2 : 1;
       };
       c.useHint = function () {
-        if (Island.state !== 'PLAY' || scene.locked) return;
+        if (Island.state !== 'PLAY' || scene.locked || Island.drag.busy) return;
         c.hints += 1;
         c.touch();
         Island.sfx.play('hint');
@@ -72,11 +73,13 @@
         return 'wrong';
       };
       c.update = function (now) {
-        if (!c.armed || Island.state !== 'PLAY' || scene.locked) return;
+        if (c.resetIdle) { c.lastAct = now; c.resetIdle = false; }
+        if (!c.armed || Island.state !== 'PLAY' || scene.locked || Island.drag.busy) return;
         if (!c.goal) return;
         if (now - c.lastAct < c.idleMs) return;
         c.lastAct = now;
         c.idleN += 1;
+        c.hints += 1;
         Island.sfx.play('hint', true);
         Island.fx.blink(scene, c.goal);
         if (scene.lucky) scene.lucky.hint(c.hintLine || '看这里');
